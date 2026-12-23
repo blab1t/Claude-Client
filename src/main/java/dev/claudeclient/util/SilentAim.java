@@ -51,6 +51,7 @@ public final class SilentAim {
 
     /** Nobody to aim at. The mouse counts again, and what is left of the turn goes away quickly. */
     public void giveBack(double now) {
+        if (aiming) aim.forget();
         aiming = false;
         if (Math.hypot(offYaw, offPitch) < 0.5) {
             reset();

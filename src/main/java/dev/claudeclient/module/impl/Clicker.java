@@ -84,9 +84,11 @@ public abstract class Clicker extends Module {
         // After a lag spike, do not make up for the clicks that were missed.
         if (now - nextClick > 150) nextClick = now;
         while (nextClick <= now) {
-            nextClick += nextDelay(tiresAfter);
+            double pressed = nextClick, delay = nextDelay(tiresAfter);
+            nextClick += delay;
             if (misses()) continue;
-            KeyBinding.setKeyBindState(button.getKeyCode(), true);
+            // Fingers are up again before the next click. After a miss, vanilla ignores clicks until it sees that.
+            KeyBinding.setKeyBindState(button.getKeyCode(), pressed + delay * (0.3 + 0.3 * random.nextDouble()) > now);
             KeyBinding.onTick(button.getKeyCode());
             if (technique.is("Jitter") && shake.get()) shakeAim();
         }

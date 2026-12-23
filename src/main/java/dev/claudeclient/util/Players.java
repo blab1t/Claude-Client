@@ -3,8 +3,11 @@ package dev.claudeclient.util;
 import dev.claudeclient.module.impl.AntiBot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
@@ -25,7 +28,7 @@ public final class Players {
 
     /** A real, living player entity. NPCs such as shopkeepers are absent from the tab list. */
     public static boolean isValidPlayer(EntityPlayer player) {
-        return player != null && player != mc.thePlayer && !player.isDead && !player.isSpectator()
+        return player != null && player != mc.thePlayer && !player.isDead && !(player.getHealth() <= 0) && !player.isSpectator()
                 && mc.thePlayer != null && !AntiBot.shouldIgnore(player);
     }
 
@@ -44,6 +47,24 @@ public final class Players {
         if (mc.thePlayer.getHeldItem() == null) return false;
         Item item = mc.thePlayer.getHeldItem().getItem();
         return item instanceof ItemSword || item instanceof ItemAxe;
+    }
+
+    /** Health points, golden hearts included. Servers that hide them may send something that is not a number. */
+    public static double health(EntityLivingBase enemy) {
+        float health = enemy.getHealth() + enemy.getAbsorptionAmount();
+        return Float.isNaN(health) ? 20 : health;
+    }
+
+    /** The share of every hit that armor and its Protection enchantments stop on average. */
+    public static double protection(EntityLivingBase enemy) {
+        int enchanted = 0;
+        for (int slot = 1; slot < 5; slot++) {
+            int level = EnchantmentHelper.getEnchantmentLevel(Enchantment.protection.effectId, enemy.getEquipmentInSlot(slot));
+            if (level > 0) enchanted += (6 + level * level) / 4;
+        }
+        // Every hit uses a random part of the enchantments, between half and all of it.
+        double magic = Math.min(20, Math.min(25, enchanted) * 0.75) / 25;
+        return 1 - (1 - enemy.getTotalArmorValue() / 25.0) * (1 - magic);
     }
 
     public static boolean isEnemyWithin(double blocks) {

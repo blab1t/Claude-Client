@@ -7,14 +7,14 @@ import java.util.Random;
  * separate pushes that start and end slowly, lands a bit off, sometimes too far, and corrects with smaller pushes.
  */
 public final class HumanAim {
-    /** Goals that jump further than this between two calls did not move there. */
-    private static final double JUMP = 12;
+    /** Degrees per second. Goals that are faster than this jumped there. */
+    private static final double JUMP = 1200;
 
     /** From 1 to 10. Higher means shorter pushes. */
     public double speed = 5;
     /** Share of the distance a normal push covers. */
     public double strength = 0.6;
-    /** Milliseconds until something new is noticed. */
+    /** Milliseconds until something new is noticed, also when the goal changes its direction. */
     public double reaction = 130;
     /** Share of the pushes that go too far, and how far on average, as a share of the distance. */
     public double overaimChance = 0.2, overaimBy = 0.15;
@@ -27,8 +27,9 @@ public final class HumanAim {
     private final Random random;
     private double last, awake;
     private double goalYaw, goalPitch;
-    /** How fast the goal seems to move, in degrees per second. Lags behind like an eye does. */
+    /** How fast the goal seems to move, in degrees per second. Lags behind like an eye does, not always equally. */
     private double followYaw, followPitch;
+    private double attention = 1;
 
     private boolean pushing, overaims;
     private double start, duration, bend, pushYaw, pushPitch, doneYaw, donePitch;
@@ -40,10 +41,15 @@ public final class HumanAim {
 
     /** Something new to aim at. Forgets the old motion and takes a moment to react. */
     public void notice(double now) {
+        forget();
+        awake = nextPush = now + reaction * (0.7 + 0.6 * random.nextDouble());
+    }
+
+    /** The next goal has nothing to do with the last one. */
+    void forget() {
         pushing = false;
         followYaw = followPitch = 0;
         last = 0;
-        awake = nextPush = now + reaction * (0.7 + 0.6 * random.nextDouble());
     }
 
     /**
@@ -74,8 +80,8 @@ public final class HumanAim {
         double byYaw = wrap(toYaw - goalYaw), byPitch = toPitch - goalPitch;
         goalYaw = toYaw;
         goalPitch = toPitch;
-        if (seconds == 0 || Math.hypot(byYaw, byPitch) > JUMP) return;
-        double blend = 1 - Math.exp(-seconds / 0.12);
+        if (seconds == 0 || Math.hypot(byYaw, byPitch) > JUMP * seconds) return;
+        double blend = 1 - Math.exp(-seconds / ((0.03 + reaction * 0.0007) * attention));
         followYaw += (byYaw / seconds - followYaw) * blend;
         followPitch += (byPitch / seconds - followPitch) * blend;
     }
@@ -83,6 +89,8 @@ public final class HumanAim {
     private void startPush(double now, double leftYaw, double leftPitch, double distance) {
         pushing = true;
         start = now;
+        // Mostly about the same, now and then clearly later.
+        attention = Math.exp(random.nextGaussian() * 0.5);
         overaims = distance > 3 && random.nextDouble() < overaimChance;
         double share = overaims ? 1 + overaimBy * (0.5 + random.nextDouble())
                 : strength * Math.max(0.7, Math.min(1.04, 0.93 + random.nextGaussian() * 0.06));

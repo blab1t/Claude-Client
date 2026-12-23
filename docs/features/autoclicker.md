@@ -14,3 +14,8 @@
 - Lots of randomization, as an option.
 - Option to simulate a player getting exhausted.
 - Very important: the anticheat is very good and flags clicking that is too consistent.
+
+## How it works
+- After a click into the air, vanilla ignores clicks for half a second, unless it sees the button up in between. So the
+  button goes up again after a random part of the time to the next click, like a finger.
+- "Mine blocks normally" does not apply for 1.5 s after a hit while that enemy is alive and close, except to beds.

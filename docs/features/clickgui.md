@@ -21,6 +21,9 @@
   Done, without changing the setting. That is why a list setting no longer goes back one option on a right-click.
 - 2026-12-23: Wants to walk while the menu is open, as an option.
   Done: "Walk in this menu" in the Client panel. Keys go to the menu while typing a name or picking a key.
+- 2026-12-23: Walking in the menu did not work.
+  Cause: another mod changes vanilla's `MovementInputFromOptions` so that nobody moves while a screen is open.
+  Done: the menu has a `MovementInput` of its own and puts the old one back when it closes.
 - 2026-12-23: Configs need hotkeys.
   Done: "Key" below each config's actions. Loading one that way shows its name at the top of the screen.
 

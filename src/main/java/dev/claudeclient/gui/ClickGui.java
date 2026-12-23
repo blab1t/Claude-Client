@@ -14,6 +14,7 @@ import dev.claudeclient.util.Input;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.MovementInput;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -40,6 +41,21 @@ public final class ClickGui extends GuiScreen {
     final List<Panel> panels = new ArrayList<>();
     private final Render2D ui = new Render2D();
     private boolean placed;
+
+    /** Walks like vanilla. Other mods change vanilla's class so that nobody moves while a screen is open. */
+    private final MovementInput walking = new MovementInput() {
+        @Override
+        public void updatePlayerMoveState() {
+            GameSettings keys = mc.gameSettings;
+            sneak = keys.keyBindSneak.isKeyDown();
+            jump = keys.keyBindJump.isKeyDown();
+            float speed = sneak ? 0.3f : 1;
+            moveForward = speed * ((keys.keyBindForward.isKeyDown() ? 1 : 0) - (keys.keyBindBack.isKeyDown() ? 1 : 0));
+            moveStrafe = speed * ((keys.keyBindLeft.isKeyDown() ? 1 : 0) - (keys.keyBindRight.isKeyDown() ? 1 : 0));
+        }
+    };
+    /** What moves the player while this menu is closed. */
+    private MovementInput usual;
 
     private Panel moving;
     private float grabX, grabY;
@@ -121,6 +137,7 @@ public final class ClickGui extends GuiScreen {
         held = null;
         focus(null);
         passKeys(walk.get());
+        if (mc.thePlayer != null && mc.thePlayer.movementInput == walking) mc.thePlayer.movementInput = usual;
         JsonObject layout = new JsonObject();
         for (Panel panel : panels) {
             JsonObject json = new JsonObject();
@@ -138,6 +155,9 @@ public final class ClickGui extends GuiScreen {
     @Override
     public void updateScreen() {
         passKeys(walk.get() && focused == null);
+        if (!walk.get() || mc.thePlayer == null || mc.thePlayer.movementInput == walking) return;
+        usual = mc.thePlayer.movementInput;
+        mc.thePlayer.movementInput = walking;
     }
 
     /** The game only gets keys while no screen is open, so this one passes on those that move the player. */

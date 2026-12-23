@@ -3,6 +3,7 @@ package dev.claudeclient.module.impl;
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.util.Draw3D;
 import dev.claudeclient.util.HumanAim;
@@ -10,6 +11,7 @@ import dev.claudeclient.util.Input;
 import dev.claudeclient.util.Look;
 import dev.claudeclient.util.Players;
 import dev.claudeclient.util.SilentAim;
+import dev.claudeclient.util.TargetChoice;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
@@ -19,14 +21,23 @@ import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
-/** Helps the crosshair onto an enemy. The movement itself comes from {@link HumanAim}. */
+/** Helps the crosshair onto an enemy. {@link TargetChoice} decides on whom, and {@link HumanAim} moves. */
 public final class AimAssist extends Module {
+    /** Blocks from the eyes to the closest point someone can hit. */
+    private static final double REACH = 3;
+
+    private final ModeSetting by = add(new ModeSetting("Target", "Angle", "Angle", "Distance", "Health", "Armor", "Smart"),
+            "Whom it goes for: closest to your crosshair, closest to you, least health or least armor. Smart kills whoever it can kill soonest, and fights the one in the way until it gets there.");
+    private final BooleanSetting stay = add(new BooleanSetting("Stay on target", true),
+            "Keeps after the enemy you fight when you run past them, even behind you. Let go of attack to let go of them.");
     private final NumberSetting range = add(new NumberSetting("Range", 4.5, 3, 8, 0.1),
             "How far away an enemy can be, in blocks.");
-    private final NumberSetting view = add(new NumberSetting("Field of view", 70, 10, 180, 5),
-            "Only helps with enemies inside this angle around your crosshair.");
+    private final NumberSetting view = add(new NumberSetting("Field of view", 70, 10, 360, 5),
+            "Only starts on enemies inside this angle around your crosshair. 360 is all around you.");
     private final NumberSetting speed = add(new NumberSetting("Speed", 5, 1, 10, 0.5),
             "How quick each movement is.");
     private final NumberSetting strength = add(new NumberSetting("Strength %", 50, 10, 100, 5),
@@ -60,7 +71,10 @@ public final class AimAssist extends Module {
 
     private final Random random = new Random();
     private final HumanAim aim = new HumanAim(random);
+    private final TargetChoice<EntityLivingBase> choice = new TargetChoice<>(random);
     private EntityLivingBase target;
+    /** Milliseconds of the last moment the target was visible. */
+    private double lastSeen;
     /** Parts of a mouse count that could not be turned yet. */
     private double owedYaw, owedPitch;
     private final SilentAim server = new SilentAim(aim);
@@ -111,7 +125,7 @@ public final class AimAssist extends Module {
     /** Lets {@link #aim} decide on the next turn. Returns false when there is nothing to help with. */
     private boolean aimFrom(double now, double yaw, double pitch, float partialTicks) {
         Vec3 eyes = mc.thePlayer.getPositionEyes(partialTicks);
-        EntityLivingBase found = mayHelp(now) ? findTarget(eyes) : null;
+        EntityLivingBase found = mayHelp(now) ? choice.choose(by.get(), enemies(now, eyes), target, now) : null;
         if (found != target) {
             target = found;
             aim.notice(now);
@@ -131,7 +145,8 @@ public final class AimAssist extends Module {
         aim.overaimChance = overaim.get() / 100;
         aim.overaimBy = overaimBy.get() / 100;
         aim.shake = shake.get() / 100;
-        boolean resting = !silent.get() && !onTarget.get() && Look.meets(box, eyes, yaw, pitch, range.get() + 1);
+        // Inside someone every direction hits, and which one leads to them changes all the time.
+        boolean resting = box.isVecInside(eyes) || !silent.get() && !onTarget.get() && Look.meets(box, eyes, yaw, pitch, range.get() + 1);
         aim.move(now, yaw, pitch, to[0], to[1], resting);
         if (!silent.get()) watchPull(now, MathHelper.wrapAngleTo180_double(to[0] - yaw), to[1] - pitch);
         return true;
@@ -173,21 +188,42 @@ public final class AimAssist extends Module {
         return !notMining.get() || now - lastIdle < 500;
     }
 
-    /** The visible enemy closest to the crosshair. The current one is preferred, so it does not switch all the time. */
-    private EntityLivingBase findTarget(Vec3 eyes) {
-        EntityLivingBase best = null;
-        double nearest = view.get() / 2;
+    /** Everyone it may go for. The current target gets some leeway, so that it is not lost to a step back or a post. */
+    private List<TargetChoice.Enemy<EntityLivingBase>> enemies(double now, Vec3 eyes) {
+        List<TargetChoice.Enemy<EntityLivingBase>> enemies = new ArrayList<>();
         for (Entity entity : mc.theWorld.loadedEntityList) {
-            if (!Players.isTarget(entity, mobs.get()) || mc.thePlayer.getDistanceToEntity(entity) > range.get()) continue;
+            if (!Players.isTarget(entity, mobs.get())) continue;
+            boolean kept = entity == target && stay.get();
+            if (mc.thePlayer.getDistanceToEntity(entity) > range.get() + (kept ? 1 : 0)) continue;
+            double distance = Look.distance(eyes, entity.getEntityBoundingBox());
+            // Whoever falls off a bridge is out of reach for good.
+            if (distance > REACH && entity.posY < mc.thePlayer.posY - 1.5) continue;
             double[] to = Look.angles(eyes, entity.getPositionVector().addVector(0, entity.height / 2, 0));
-            double off = Math.hypot(MathHelper.wrapAngleTo180_double(to[0] - Look.realYaw()), to[1] - Look.realPitch());
-            if (off > view.get() / 2) continue;
-            if (entity == target) off *= 0.6;
-            if (off > nearest || !mc.thePlayer.canEntityBeSeen(entity)) continue;
-            nearest = off;
-            best = (EntityLivingBase) entity;
+            double angle = Math.hypot(MathHelper.wrapAngleTo180_double(to[0] - Look.realYaw()), to[1] - Look.realPitch());
+            // Someone else has to be right at the crosshair to take over from an enemy who is behind the player now.
+            if (kept) angle = Math.min(angle, 20);
+            else if (view.get() < 360 && angle > view.get() / 2) continue;
+            if (mc.thePlayer.canEntityBeSeen(entity)) {
+                if (entity == target) lastSeen = now;
+            } else if (!kept || now - lastSeen > 500) {
+                continue;
+            }
+            EntityLivingBase enemy = (EntityLivingBase) entity;
+            boolean open = distance < REACH + (kept ? 0.15 : 0) && (!by.is("Smart") || !isCovered(enemy, eyes));
+            enemies.add(new TargetChoice.Enemy<>(enemy, angle, distance, Players.health(enemy), Players.protection(enemy), open));
         }
-        return best;
+        return enemies;
+    }
+
+    /** Whether someone else would catch a hit meant for this enemy. */
+    private static boolean isCovered(EntityLivingBase enemy, Vec3 eyes) {
+        Vec3 chest = enemy.getPositionVector().addVector(0, enemy.height * 0.7, 0);
+        for (Entity other : mc.theWorld.loadedEntityList) {
+            if (other == enemy || other == mc.thePlayer || !other.canBeCollidedWith()) continue;
+            AxisAlignedBB box = other.getEntityBoundingBox().expand(0.1, 0.1, 0.1);
+            if (box.isVecInside(eyes) || box.calculateIntercept(eyes, chest) != null) return true;
+        }
+        return false;
     }
 
     private static double now() {

@@ -4,12 +4,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
+
+import java.util.Random;
 
 /**
  * Turns the player, for real or silently. Pass turns through {@link #snap} first: a real mouse can only turn in
@@ -22,10 +26,9 @@ public final class Look {
     private static EntityPlayerSP turned;
     private static float realYaw, realPitch;
     private static boolean headIsOff;
-    /** Forward, back, left and right as they were before {@link #keepDirection} changed them, or null. */
+    /** Forward, back, left and right as they were before {@link #steer} changed them, or null. */
     private static boolean[] realKeys;
-    /** Degrees by which the last tick's walking missed the wanted direction. The next one misses the other way. */
-    private static double missed;
+    private static final Steering steering = new Steering(new Random());
 
     /** Degrees the view turns per mouse count at the player's sensitivity. */
     public static double step() {
@@ -79,6 +82,14 @@ public final class Look {
         return new double[]{Math.toDegrees(Math.atan2(z, x)) - 90, -Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z)))};
     }
 
+    /** Blocks from a point to the closest one of the box. */
+    public static double distance(Vec3 from, AxisAlignedBB box) {
+        double x = Math.max(0, Math.max(box.minX - from.xCoord, from.xCoord - box.maxX));
+        double y = Math.max(0, Math.max(box.minY - from.yCoord, from.yCoord - box.maxY));
+        double z = Math.max(0, Math.max(box.minZ - from.zCoord, from.zCoord - box.maxZ));
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
     public static Vec3 direction(double yaw, double pitch) {
         double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
         return new Vec3(-Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p));
@@ -121,33 +132,63 @@ public final class Look {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.START || event.player != mc.thePlayer) return;
-        if (turned != null || missed != 0) keepDirection(turned == null ? 0 : turned.rotationYaw - realYaw);
+        steer(turned == null ? 0 : turned.rotationYaw - realYaw);
     }
 
     /** Movement follows the turned view, so other keys are pressed to keep walking where the own screen faces. */
-    private static void keepDirection(float turn) {
-        GameSettings keys = mc.gameSettings;
-        boolean[] before = {keys.keyBindForward.isKeyDown(), keys.keyBindBack.isKeyDown(), keys.keyBindLeft.isKeyDown(), keys.keyBindRight.isKeyDown()};
-        int ahead = (before[0] ? 1 : 0) - (before[1] ? 1 : 0), right = (before[3] ? 1 : 0) - (before[2] ? 1 : 0);
-        double makeUp = missed;
-        missed = 0;
-        if (ahead == 0 && right == 0) return;
-        double wanted = MathHelper.wrapAngleTo180_double(Math.toDegrees(Math.atan2(right, ahead)) - turn - makeUp);
-        long eighths = Math.round(wanted / 45);
-        // Sprinting stops without a forward key, and the sprint is what gives a hit its knockback.
-        if (mc.thePlayer.isSprinting() && Math.abs(eighths) > 1) {
-            eighths = Math.round(Math.signum(wanted));
-            missed = MathHelper.clamp_double(eighths * 45 - wanted, -90, 90);
+    private static void steer(double turn) {
+        if (turn == 0 && steering.isDone()) return;
+        EntityPlayerSP player = mc.thePlayer;
+        KeyBinding[] keys = directions();
+        boolean[] before = new boolean[keys.length];
+        boolean held = false;
+        for (int i = 0; i < keys.length; i++) {
+            before[i] = keys[i].isKeyDown();
+            held |= before[i] || Input.isHeld(keys[i]);
         }
-        ahead = (int) Math.round(Math.cos(Math.toRadians(eighths * 45)));
-        right = (int) Math.round(Math.sin(Math.toRadians(eighths * 45)));
+        // Whoever stands still looks for a new way, and a wall decides on its own where someone ends up.
+        if (!held || player.isCollidedHorizontally) steering.reset();
+        steering.push = player.onGround ? player.getAIMoveSpeed() : player.jumpMovementFactor;
+        steering.friction = player.onGround ? 0.546 : 0.91;
+        int ahead = (before[0] ? 1 : 0) - (before[1] ? 1 : 0), right = (before[3] ? 1 : 0) - (before[2] ? 1 : 0);
+        if (ahead == 0 && right == 0) {
+            steering.slide();
+            return;
+        }
+        double own = Math.toDegrees(Math.atan2(right, ahead)), yaw = player.rotationYaw - turn;
+        steering.sprinting = player.isSprinting();
+        steering.jumping = jumpsNow() && (steering.sprinting || mc.gameSettings.keyBindSprint.isKeyDown());
+        steering.tolerance = isNearFall(yaw + own) ? 0.08 : 0.25;
+        double way = Math.toRadians(45 * steering.next(yaw, own, turn));
+        ahead = (int) Math.round(Math.cos(way));
+        right = (int) Math.round(Math.sin(way));
         realKeys = before;
         press(new boolean[]{ahead > 0, ahead < 0, right < 0, right > 0});
     }
 
-    private static void press(boolean[] down) {
+    /** Whether the player jumps in this tick. A sprint jump goes where the server's view points, whatever the keys. */
+    public static boolean jumpsNow() {
+        if (!mc.thePlayer.onGround || !mc.gameSettings.keyBindJump.isKeyDown()) return false;
+        int wait = ReflectionHelper.getPrivateValue(EntityLivingBase.class, mc.thePlayer, "jumpTicks", "field_70773_bE");
+        return wait <= 1;
+    }
+
+    /** Whether there is nothing to stand on next to this way. */
+    private static boolean isNearFall(double way) {
+        double radians = Math.toRadians(way), x = -Math.cos(radians) * 0.9, z = -Math.sin(radians) * 0.9;
+        AxisAlignedBB box = mc.thePlayer.getEntityBoundingBox();
+        AxisAlignedBB below = new AxisAlignedBB(box.minX, box.minY - 3, box.minZ, box.maxX, box.minY - 0.01, box.maxZ);
+        return mc.theWorld.getCollidingBoundingBoxes(mc.thePlayer, below.offset(x, 0, z)).isEmpty()
+                || mc.theWorld.getCollidingBoundingBoxes(mc.thePlayer, below.offset(-x, 0, -z)).isEmpty();
+    }
+
+    private static KeyBinding[] directions() {
         GameSettings keys = mc.gameSettings;
-        KeyBinding[] bindings = {keys.keyBindForward, keys.keyBindBack, keys.keyBindLeft, keys.keyBindRight};
-        for (int i = 0; i < bindings.length; i++) KeyBinding.setKeyBindState(bindings[i].getKeyCode(), down[i]);
+        return new KeyBinding[]{keys.keyBindForward, keys.keyBindBack, keys.keyBindLeft, keys.keyBindRight};
+    }
+
+    private static void press(boolean[] down) {
+        KeyBinding[] keys = directions();
+        for (int i = 0; i < keys.length; i++) Input.hold(keys[i], down[i]);
     }
 }

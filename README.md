@@ -34,10 +34,10 @@ also runs on older ones, without updates.
 The GUI, configs, key binds and whitelist then work without extra code. Never check the whitelist or register
 on the event bus yourself; `Module` does both.
 
-Helpers: `Players` picks targets, `Look` turns the view (really or silently), `SilentAim` keeps a view for the server
-that the own mouse does not move, `Ballistics` predicts projectiles and `Knockback` where a hit sends someone,
-`Draw3D` draws in the world and `Render2D.OVERLAY` on the screen, `Toast.show` shows a short message. `Input.hold`
-holds a key, even one without a button. Take colors from `Theme`.
+Helpers: `Players` tells who is an enemy, `TargetChoice` picks one of them, `Look` turns the view (really or silently),
+`SilentAim` keeps a view for the server that the own mouse does not move, `Ballistics` predicts projectiles and
+`Knockback` where a hit sends someone, `Draw3D` draws in the world and `Render2D.OVERLAY` on the screen, `Toast.show`
+shows a short message. `Input.hold` holds a key, even one without a button. Take colors from `Theme`.
 
 ## Working on this together (people and AIs)
 
