@@ -1,6 +1,7 @@
 package dev.claudeclient.util;
 
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -11,5 +12,10 @@ public final class Input {
     public static boolean isHeld(KeyBinding binding) {
         int code = binding.getKeyCode();
         return code < 0 ? Mouse.isButtonDown(code + 100) : code != 0 && Keyboard.isKeyDown(code);
+    }
+
+    /** Holds or lets go of a key for the player. KeyBinding.setKeyBindState does nothing for keys nobody bound. */
+    public static void hold(KeyBinding binding, boolean down) {
+        ReflectionHelper.setPrivateValue(KeyBinding.class, binding, down, "pressed", "field_74513_e");
     }
 }

@@ -14,11 +14,11 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public final class ItemEsp extends Module {
-    private final BooleanSetting iron = add(new BooleanSetting("Iron", true));
-    private final BooleanSetting gold = add(new BooleanSetting("Gold", true));
-    private final BooleanSetting diamond = add(new BooleanSetting("Diamonds", true));
-    private final BooleanSetting emerald = add(new BooleanSetting("Emeralds", true));
-    private final BooleanSetting amount = add(new BooleanSetting("Show amount", true));
+    private final BooleanSetting iron = add(new BooleanSetting("Iron", true), "Shows dropped iron ingots.");
+    private final BooleanSetting gold = add(new BooleanSetting("Gold", true), "Shows dropped gold ingots.");
+    private final BooleanSetting diamond = add(new BooleanSetting("Diamonds", true), "Shows dropped diamonds.");
+    private final BooleanSetting emerald = add(new BooleanSetting("Emeralds", true), "Shows dropped emeralds.");
+    private final BooleanSetting amount = add(new BooleanSetting("Show amount", true), "Writes how many lie there.");
 
     public ItemEsp() {
         super("ItemESP", Category.RENDER, "Shows dropped iron, gold, diamonds and emeralds.");

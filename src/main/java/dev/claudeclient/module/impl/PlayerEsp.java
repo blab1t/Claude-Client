@@ -19,13 +19,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PlayerEsp extends Module {
-    private final BooleanSetting visible = add(new BooleanSetting("Visible players", true));
-    private final BooleanSetting invisible = add(new BooleanSetting("Invisible players", true));
-    private final BooleanSetting labels = add(new BooleanSetting("Name tags", true));
-    private final BooleanSetting equipment = add(new BooleanSetting("Armor and held item", true));
-    private final BooleanSetting teamColors = add(new BooleanSetting("Team colors", true));
-    private final ColorSetting color = add(new ColorSetting("Color", 0x4D8DFF));
-    private final ColorSetting invisibleColor = add(new ColorSetting("Invisible color", 0xFF6BC1));
+    private final BooleanSetting visible = add(new BooleanSetting("Visible players", true),
+            "Shows players who are not invisible.");
+    private final BooleanSetting invisible = add(new BooleanSetting("Invisible players", true),
+            "Shows players with an invisibility potion.");
+    private final BooleanSetting labels = add(new BooleanSetting("Name tags", true),
+            "Name, health and distance above each player.");
+    private final BooleanSetting equipment = add(new BooleanSetting("Armor and held item", true),
+            "Icons of what each player wears and holds.");
+    private final BooleanSetting teamColors = add(new BooleanSetting("Team colors", true),
+            "Uses the color of the team instead of the one below.");
+    private final ColorSetting color = add(new ColorSetting("Color", 0x4D8DFF),
+            "For players without a team color.");
+    private final ColorSetting invisibleColor = add(new ColorSetting("Invisible color", 0xFF6BC1),
+            "For invisible players, whatever their team is.");
 
     /** Collected while drawing the world, drawn with the overlay right after. */
     private final List<Gear> gear = new ArrayList<>();

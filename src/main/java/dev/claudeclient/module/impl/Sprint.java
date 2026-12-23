@@ -2,7 +2,7 @@ package dev.claudeclient.module.impl;
 
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
-import net.minecraft.client.settings.KeyBinding;
+import dev.claudeclient.util.Input;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
@@ -13,15 +13,11 @@ public final class Sprint extends Module {
 
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && mc.currentScreen == null) hold(true);
+        if (event.phase == TickEvent.Phase.START && mc.currentScreen == null) Input.hold(mc.gameSettings.keyBindSprint, true);
     }
 
     @Override
     protected void onDisable() {
-        hold(false);
-    }
-
-    private void hold(boolean down) {
-        KeyBinding.setKeyBindState(mc.gameSettings.keyBindSprint.getKeyCode(), down);
+        Input.hold(mc.gameSettings.keyBindSprint, false);
     }
 }

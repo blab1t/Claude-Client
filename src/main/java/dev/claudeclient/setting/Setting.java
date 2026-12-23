@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 
 public abstract class Setting<T> {
     public final String name;
+    private String description = "";
     private final T defaultValue;
     private T value;
 
@@ -11,6 +12,15 @@ public abstract class Setting<T> {
         this.name = name;
         this.defaultValue = defaultValue;
         this.value = defaultValue;
+    }
+
+    /** A short sentence for the player. The GUI shows it when the setting is clicked. */
+    public final String getDescription() {
+        return description;
+    }
+
+    public final void setDescription(String description) {
+        this.description = description;
     }
 
     public final T get() {

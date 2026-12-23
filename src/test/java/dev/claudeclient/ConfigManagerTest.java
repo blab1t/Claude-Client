@@ -71,6 +71,41 @@ public class ConfigManagerTest {
     }
 
     @Test
+    public void newConfigsStartFromScratch() {
+        module.setEnabled(true);
+        module.range.set(5.0);
+        assertTrue(configs.create("fresh"));
+        assertFalse(module.isEnabled());
+        assertEquals(3, module.range.get(), 0);
+        assertTrue(configs.switchTo("default"));
+        assertTrue(module.isEnabled());
+        assertEquals(5, module.range.get(), 0);
+    }
+
+    @Test
+    public void copiesAndRenames() {
+        module.setEnabled(true);
+        module.range.set(5.0);
+        assertEquals("default-2", configs.duplicate("default"));
+        assertEquals("default-3", configs.duplicate("default"));
+        assertEquals("default", configs.getCurrent());
+        assertEquals(1, configs.countEnabled("default-2"));
+
+        assertFalse(configs.rename("default", "default-2"));
+        assertFalse(configs.rename("default", "../evil"));
+        assertTrue(configs.rename("default", "Main"));
+        assertEquals("Main", configs.getCurrent());
+        assertTrue(configs.rename("Main", "main"));
+        assertEquals(Arrays.asList("default-2", "default-3", "main"), configs.list());
+
+        module.range.set(1.0);
+        assertTrue(configs.switchTo("default-2"));
+        assertEquals(5, module.range.get(), 0);
+        assertTrue(configs.switchTo("main"));
+        assertEquals(1, module.range.get(), 0);
+    }
+
+    @Test
     public void publicClientKeepsPremiumModules() {
         Fake premium = new Fake("Premium");
         ConfigManager full = new ConfigManager(folder.getRoot(), Arrays.<Module>asList(module, premium));

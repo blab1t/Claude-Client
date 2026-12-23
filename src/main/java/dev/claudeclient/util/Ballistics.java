@@ -21,12 +21,17 @@ import net.minecraft.item.ItemSnowball;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Predicts projectile flight with the same numbers vanilla 1.8.9 uses. */
 public final class Ballistics {
@@ -69,8 +74,8 @@ public final class Ballistics {
         public final List<Vec3> points = new ArrayList<>();
         /** The entity in the way, or null. */
         public Entity hitEntity;
-        /** Whether it ends at a block or entity rather than out of range. */
-        public boolean lands;
+        /** The side of the block it ends at, or null when it does not end at a block. */
+        public EnumFacing side;
         /** Flight time until the end, in ticks. */
         public int ticks;
 
@@ -147,44 +152,57 @@ public final class Ballistics {
     /**
      * Follows a shot until it hits something.
      *
-     * @param ignore the projectile itself or its shooter
      * @param margin extra size around entities, on top of vanilla's 0.3
      */
-    public static Path trace(World world, Shot shot, Entity ignore, double margin) {
+    public static Path trace(World world, Shot shot, double margin) {
         Path path = new Path();
         Vec3 position = shot.position, motion = shot.motion;
+        double grow = 0.3 + margin;
+        // Not looked up by area: whoever was there before their chunk arrived, like the own player after a teleport,
+        // is missing from vanilla's area lists until they walk into the next chunk.
+        Map<Entity, AxisAlignedBB> targets = new HashMap<>();
+        // Whoever it starts at, usually the shooter, can only be hit by it coming back.
+        Set<Entity> leaving = new HashSet<>();
+        for (Entity entity : world.loadedEntityList) {
+            if (!(entity instanceof EntityLivingBase) || !entity.canBeCollidedWith()) continue;
+            AxisAlignedBB box = entity.getEntityBoundingBox().expand(grow, grow, grow);
+            targets.put(entity, box);
+            if (box.isVecInside(position)) leaving.add(entity);
+        }
         path.points.add(position);
         for (int tick = 1; tick <= MAX_TICKS; tick++) {
             Vec3 next = position.add(motion);
-            if (next.yCoord < -10 || !world.isBlockLoaded(new BlockPos(next))) break;
+            if (next.yCoord < -10 || !isLoaded(world, next)) break;
             MovingObjectPosition block = world.rayTraceBlocks(position, next, false, true, false);
             Vec3 end = block == null ? next : block.hitVec;
-            Entity entity = null;
             double nearest = Double.MAX_VALUE;
-            AxisAlignedBB area = new AxisAlignedBB(position.xCoord, position.yCoord, position.zCoord, end.xCoord, end.yCoord, end.zCoord).expand(1.5 + margin, 1.5 + margin, 1.5 + margin);
-            for (Entity candidate : world.getEntitiesWithinAABBExcludingEntity(ignore, area)) {
-                if (!(candidate instanceof EntityLivingBase) || !candidate.canBeCollidedWith()) continue;
-                double grow = 0.3 + margin;
-                AxisAlignedBB box = candidate.getEntityBoundingBox().expand(grow, grow, grow);
+            AxisAlignedBB way = new AxisAlignedBB(position.xCoord, position.yCoord, position.zCoord, end.xCoord, end.yCoord, end.zCoord);
+            for (Map.Entry<Entity, AxisAlignedBB> target : targets.entrySet()) {
+                AxisAlignedBB box = target.getValue();
+                boolean inside = box.isVecInside(position);
+                if (!inside) leaving.remove(target.getKey());
+                if (leaving.contains(target.getKey()) || !box.intersectsWith(way)) continue;
                 MovingObjectPosition hit = box.calculateIntercept(position, end);
-                Vec3 at = hit != null ? hit.hitVec : box.isVecInside(position) ? position : null;
+                Vec3 at = hit != null ? hit.hitVec : inside ? position : null;
                 if (at != null && position.squareDistanceTo(at) < nearest) {
                     nearest = position.squareDistanceTo(at);
-                    entity = candidate;
-                    path.hitEntity = candidate;
+                    path.hitEntity = target.getKey();
                     next = at;
                 }
             }
             path.ticks = tick;
-            path.points.add(entity != null ? next : end);
-            if (entity != null || block != null) {
-                path.lands = true;
-                break;
-            }
+            path.points.add(path.hitEntity != null ? next : end);
+            if (path.hitEntity == null && block != null) path.side = block.sideHit;
+            if (path.hitEntity != null || block != null) break;
             position = next;
             motion = shot.nextMotion(motion);
         }
         return path;
+    }
+
+    /** The sky above the world counts as loaded: arrows shot up there come back. */
+    private static boolean isLoaded(World world, Vec3 at) {
+        return world.isBlockLoaded(new BlockPos(at.xCoord, Math.max(0, Math.min(255, at.yCoord)), at.zCoord), false);
     }
 
     static Vec3 scale(Vec3 v, double factor) {

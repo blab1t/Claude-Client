@@ -4,7 +4,17 @@
 - (nothing yet)
 
 ## Wanted changed
-- (nothing yet)
+- 2026-12-23: No warning for an arrow shot at oneself. Own projectiles must count once they come back.
+  Done. Mistakes to avoid: own arrows were left out on purpose. Also, in singleplayer the player could get entity
+  id 0, and vanilla does not send the speed of arrows shot by id 0, so they never flew back on the client.
+  And vanilla's area lookup misses the own player after joining or teleporting, until they enter another chunk.
+- 2026-12-23: The arrows pointing to enemies must be configurable.
+  Done: shape, size, distance from the crosshair, colors, texts and range.
+- 2026-12-23: Landing on top of a block (safe) needs another color than hitting its side, and hitting a player
+  must look different again.
+  Done: `LandingColors`, used by Trajectories and ProjectileWarning.
+- 2026-12-23: Never show the own hitbox when a projectile is about to hit. Done.
+- 2026-12-23: No "Pearl landed" mark. A pearl is only marked while it flies. Done.
 
 ## Requirements
 - Player ESP that also shows invisible players.

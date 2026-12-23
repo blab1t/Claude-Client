@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * Named configs in {@code configs/<name>.json}, each holding every module's state, settings and key.
- * {@code client.json} remembers the selected config and the GUI layout.
+ * {@code client.json} remembers the selected config, the GUI layout and the colors.
  */
 public final class ConfigManager {
     public static final String NAME_PATTERN = "[A-Za-z0-9_-]{1,24}";
@@ -31,12 +31,14 @@ public final class ConfigManager {
     private static final Logger LOG = LogManager.getLogger("ClaudeClient");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    /** State shared by all configs. The GUI keeps its panel layout in here. */
+    /** State shared by all configs. The GUI keeps its panel layout and colors in here. */
     public JsonObject state = new JsonObject();
 
     private final Path configDir;
     private final Path stateFile;
     private final Collection<Module> modules;
+    /** Every module as it was before any config was loaded. */
+    private final JsonObject defaults;
     private String current = "default";
     /** Last loaded file, kept so the public client does not drop premium modules from a shared config. */
     private JsonObject loaded = new JsonObject();
@@ -45,6 +47,7 @@ public final class ConfigManager {
         this.configDir = dir.toPath().resolve("configs");
         this.stateFile = dir.toPath().resolve("client.json");
         this.modules = modules;
+        defaults = modulesInto(new JsonObject());
     }
 
     public void loadLast() {
@@ -77,10 +80,14 @@ public final class ConfigManager {
         if (!name.matches(NAME_PATTERN)) return false;
         JsonObject json = read(file(name));
         if (json == null) return false;
+        use(name, json);
+        return true;
+    }
+
+    private void use(String name, JsonObject json) {
         loaded = json;
         current = name;
         for (Module module : modules) apply(module, object(json.get(module.name)));
-        return true;
     }
 
     /** Saves the current config, then loads another one. */
@@ -89,12 +96,57 @@ public final class ConfigManager {
         return load(name) && saveState();
     }
 
-    /** Copies the current setup into a new config and selects it. */
+    /** Selects a new config in which everything is like on the first start. */
     public boolean create(String name) {
         if (!name.matches(NAME_PATTERN) || Files.exists(file(name))) return false;
         save();
-        current = name;
+        use(name, new JsonObject());
+        for (Module module : modules) apply(module, object(defaults.get(module.name)));
         return save();
+    }
+
+    /** Copies a config under a free name and returns that name, or null if it did not work. */
+    public String duplicate(String name) {
+        if (name.equalsIgnoreCase(current)) save();
+        for (int i = 2; i < 100; i++) {
+            String copy = name.substring(0, Math.min(name.length(), 21)) + "-" + i;
+            if (Files.exists(file(copy))) continue;
+            try {
+                Files.copy(file(name), file(copy));
+                return copy;
+            } catch (IOException e) {
+                LOG.error("Could not copy config " + name, e);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    public boolean rename(String from, String to) {
+        if (from.equals(to)) return true;
+        // When only the case changes, Windows finds the old file under the new name. That is not a conflict.
+        boolean taken = list().contains(to) || Files.exists(file(to)) && !from.equalsIgnoreCase(to);
+        // Files.move would ignore a change of case.
+        if (!to.matches(NAME_PATTERN) || taken || !file(from).toFile().renameTo(file(to).toFile())) return false;
+        if (!from.equalsIgnoreCase(current)) return true;
+        current = to;
+        return saveState();
+    }
+
+    /** How many modules are switched on in a config. */
+    public int countEnabled(String name) {
+        int enabled = 0;
+        if (name.equalsIgnoreCase(current)) {
+            for (Module module : modules) enabled += module.isEnabled() ? 1 : 0;
+            return enabled;
+        }
+        JsonObject json = read(file(name));
+        if (json == null) return 0;
+        for (Module module : modules) {
+            JsonElement value = object(json.get(module.name)).get("enabled");
+            if (value != null && value.isJsonPrimitive() && value.getAsBoolean()) enabled++;
+        }
+        return enabled;
     }
 
     /** Deletes a config. The selected one cannot be deleted. */
@@ -109,8 +161,12 @@ public final class ConfigManager {
     }
 
     public boolean save() {
-        for (Module module : modules) loaded.add(module.name, toJson(module));
-        return write(file(current), loaded) && saveState();
+        return write(file(current), modulesInto(loaded)) && saveState();
+    }
+
+    private JsonObject modulesInto(JsonObject json) {
+        for (Module module : modules) json.add(module.name, toJson(module));
+        return json;
     }
 
     private boolean saveState() {
@@ -123,12 +179,16 @@ public final class ConfigManager {
     }
 
     private static JsonObject toJson(Module module) {
-        JsonObject settings = new JsonObject();
-        for (Setting<?> setting : module.getSettings()) settings.add(setting.name, setting.toJson());
         JsonObject json = new JsonObject();
         json.addProperty("enabled", module.isEnabled());
         json.addProperty("key", module.getKey());
-        json.add("settings", settings);
+        json.add("settings", toJson(module.getSettings()));
+        return json;
+    }
+
+    public static JsonObject toJson(List<Setting<?>> settings) {
+        JsonObject json = new JsonObject();
+        for (Setting<?> setting : settings) json.add(setting.name, setting.toJson());
         return json;
     }
 
@@ -141,14 +201,19 @@ public final class ConfigManager {
         } catch (RuntimeException e) {
             LOG.warn("Bad state for module {}: {}", module.name, e.toString());
         }
-        JsonObject settings = object(json.get("settings"));
-        for (Setting<?> setting : module.getSettings()) {
+        apply(module.name, module.getSettings(), json.get("settings"));
+    }
+
+    /** Anything missing or unusable goes back to its default. The owner is only for the log. */
+    public static void apply(String owner, List<Setting<?>> settings, JsonElement values) {
+        JsonObject json = object(values);
+        for (Setting<?> setting : settings) {
             setting.reset();
-            if (!settings.has(setting.name)) continue;
+            if (!json.has(setting.name)) continue;
             try {
-                setting.fromJson(settings.get(setting.name));
+                setting.fromJson(json.get(setting.name));
             } catch (RuntimeException e) {
-                LOG.warn("Bad value for {}.{}: {}", module.name, setting.name, e.toString());
+                LOG.warn("Bad value for {}.{}: {}", owner, setting.name, e.toString());
             }
         }
     }

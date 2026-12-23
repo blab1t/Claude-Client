@@ -9,6 +9,7 @@ import java.util.Locale;
 public final class ServerWhitelist {
     private static final String[] HOSTS = {
             "anticheat-test.com",
+            "test.ccbluex.net",
     };
 
     private ServerWhitelist() {}

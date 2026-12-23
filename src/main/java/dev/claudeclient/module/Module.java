@@ -1,7 +1,7 @@
 package dev.claudeclient.module;
 
-import dev.claudeclient.setting.Setting;
 import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -23,7 +23,7 @@ public abstract class Module {
     public final Category category;
 
     private final List<Setting<?>> settings = new ArrayList<>();
-    public final BooleanSetting showInHud = add(new BooleanSetting("Show in HUD", true));
+    public final BooleanSetting showInHud = add(new BooleanSetting("Show in HUD", true), "Shows this module in the list on your screen.");
     private boolean enabled;
     private boolean active;
     private int key;
@@ -37,6 +37,12 @@ public abstract class Module {
     protected final <S extends Setting<?>> S add(S setting) {
         settings.add(setting);
         return setting;
+    }
+
+    /** @param description a short sentence the GUI shows when the setting is clicked */
+    protected final <S extends Setting<?>> S add(S setting, String description) {
+        setting.setDescription(description);
+        return add(setting);
     }
 
     /** Runs when the module becomes active. The player and world exist. */

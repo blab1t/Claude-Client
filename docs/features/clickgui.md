@@ -9,6 +9,14 @@
 - 2026-12-23: Keep the first click GUI and mix it with the modern design.
   Done: separate draggable panels per category like the first version, in the modern style.
   Mistake to avoid: a new look was asked for, not a new layout. Do not replace the panels with one big window.
+- 2026-12-23: Scrolling must not move the panel off the screen, only the list inside it.
+  Done: a panel ends at the bottom of the screen at the latest and its list scrolls.
+- 2026-12-23: No description at the bottom of the screen. Clicking a setting shows a small text about that setting.
+  Done: `add(setting, "text")`. Every new setting needs such a text.
+- 2026-12-23: The color scheme must be customizable.
+  Done: Colors panel with ready-made schemes and a color picker. Read colors from `Theme`, never hard-code them.
+- 2026-12-23: The UX of the configs (the user calls them profiles) had to be reworked.
+  Done: they work like module rows. Click loads, right-click or the dots offer rename, duplicate and delete.
 
 ## Requirements
 - Built first, before the cheats.

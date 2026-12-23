@@ -8,38 +8,57 @@ import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.setting.Setting;
 import org.lwjgl.input.Keyboard;
 
+import java.util.List;
+
 /** Controls shown in an expanded module. A new setting type needs a class here and a case in {@link #of}. */
 final class SettingWidgets {
     private SettingWidgets() {}
 
-    static Widget of(Setting<?> setting) {
+    /** The control for a setting, together with the text about it. */
+    static Widget row(Setting<?> setting) {
+        return new Explained(of(setting), setting.getDescription());
+    }
+
+    private static Widget of(Setting<?> setting) {
         if ("Show in HUD".equals(setting.name) && setting instanceof BooleanSetting) return new Eye((BooleanSetting) setting);
         if (setting instanceof BooleanSetting) return new Toggle((BooleanSetting) setting);
         if (setting instanceof NumberSetting) return new Slider((NumberSetting) setting);
         if (setting instanceof ModeSetting) return new Choice((ModeSetting) setting);
-        if (setting instanceof ColorSetting) return new Swatches((ColorSetting) setting);
+        if (setting instanceof ColorSetting) return new ColorPicker((ColorSetting) setting);
         throw new IllegalArgumentException("No widget for " + setting.getClass());
     }
 
-    private abstract static class Line extends Widget {
+    /** A label with a control at the right. */
+    abstract static class Line extends Widget {
+        private static final float ROW = 24, LINE = 12;
+
         private final String label;
+        /** Known after the first frame. */
+        private int lines = 1;
 
         Line(String label) {
             this.label = label;
         }
 
+        /** Height of the part with the label. */
+        final float header() {
+            return ROW + LINE * (lines - 1);
+        }
+
         @Override
         float height() {
-            return 24;
+            return header();
         }
 
         final float middle() {
-            return y + 12;
+            return y + header() / 2;
         }
 
-        @Override
-        void draw(Render2D ui, float mouseX, float mouseY) {
-            ui.text(ui.small, label, x, middle(), Theme.MUTED);
+        /** Continues below when the label does not fit next to a control of that width. */
+        final void drawLabel(Render2D ui, float control) {
+            List<String> parts = ui.wrap(ui.small, label, width - control - 4);
+            lines = parts.size();
+            for (int i = 0; i < lines; i++) ui.text(ui.small, parts.get(i), x, y + ROW / 2 + LINE * i, Theme.MUTED);
         }
     }
 
@@ -54,7 +73,7 @@ final class SettingWidgets {
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            super.draw(ui, mouseX, mouseY);
+            drawLabel(ui, 28);
             on = ui.approach(on, setting.get() ? 1 : 0);
             drawSwitch(ui, x + width, middle(), on);
         }
@@ -78,7 +97,7 @@ final class SettingWidgets {
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            super.draw(ui, mouseX, mouseY);
+            drawLabel(ui, 28);
             on = ui.approach(on, setting.get() ? 1 : 0);
             float cx = x + width - 12, cy = middle();
             int tone = Theme.mix(Theme.CONTROL, Theme.ACCENT, on);
@@ -105,15 +124,15 @@ final class SettingWidgets {
 
         @Override
         float height() {
-            return 34;
+            return header() + 10;
         }
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            super.draw(ui, mouseX, mouseY);
+            drawLabel(ui, 24);
             ui.textRight(ui.small, setting.format(), x + width, middle(), Theme.TEXT);
             shown = ui.approach(shown, (float) ((setting.get() - setting.min) / (setting.max - setting.min)));
-            float track = y + 25;
+            float track = y + header() + 1;
             ui.rect(x, track - 1.5f, width, 3, 1.5f, Theme.CONTROL);
             ui.rect(x, track - 1.5f, Math.max(3, width * shown), 3, 1.5f, Theme.ACCENT);
             ui.rect(x + (width - 10) * shown, track - 5, 10, 10, 5, Theme.TEXT);
@@ -122,12 +141,12 @@ final class SettingWidgets {
         @Override
         Widget click(float mouseX, float mouseY, int button) {
             if (button != 0) return null;
-            drag(mouseX);
+            drag(mouseX, mouseY);
             return this;
         }
 
         @Override
-        void drag(float mouseX) {
+        void drag(float mouseX, float mouseY) {
             setting.set(setting.min + (mouseX - x) / width * (setting.max - setting.min));
         }
     }
@@ -142,7 +161,10 @@ final class SettingWidgets {
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            super.draw(ui, mouseX, mouseY);
+            // The widest option decides, so that the row does not change its height while clicking through them.
+            float widest = 0;
+            for (String mode : setting.modes) widest = Math.max(widest, ui.width(ui.small, mode) + 16);
+            drawLabel(ui, widest);
             float w = ui.width(ui.small, setting.get()) + 16;
             ui.rect(x + width - w, middle() - 9, w, 18, 6, contains(mouseX, mouseY) ? Theme.ACCENT : Theme.CONTROL);
             ui.text(ui.small, setting.get(), x + width - w + 8, middle(), contains(mouseX, mouseY) ? Theme.ON_ACCENT : Theme.TEXT);
@@ -152,46 +174,6 @@ final class SettingWidgets {
         @Override
         Widget click(float mouseX, float mouseY, int button) {
             if (button <= 1) setting.cycle(button == 0 ? 1 : -1);
-            return null;
-        }
-    }
-
-    private static final class Swatches extends Line {
-        private final ColorSetting setting;
-
-        Swatches(ColorSetting setting) {
-            super(setting.name);
-            this.setting = setting;
-        }
-
-        @Override
-        float height() {
-            return 42;
-        }
-
-        private float step() {
-            return width / ColorSetting.PALETTE.length;
-        }
-
-        @Override
-        void draw(Render2D ui, float mouseX, float mouseY) {
-            super.draw(ui, mouseX, mouseY);
-            float centerY = y + 30;
-            for (int i = 0; i < ColorSetting.PALETTE.length; i++) {
-                int color = ColorSetting.PALETTE[i];
-                float centerX = x + (i + 0.5f) * step();
-                if (setting.get() == color) {
-                    ui.rect(centerX - 8, centerY - 8, 16, 16, 8, Theme.TEXT);
-                    ui.rect(centerX - 6.5f, centerY - 6.5f, 13, 13, 6.5f, Theme.CARD);
-                }
-                ui.rect(centerX - 5, centerY - 5, 10, 10, 5, 0xFF000000 | color);
-            }
-        }
-
-        @Override
-        Widget click(float mouseX, float mouseY, int button) {
-            int index = (int) Math.floor((mouseX - x) / step());
-            if (button == 0 && mouseY >= y + 20 && index >= 0 && index < ColorSetting.PALETTE.length) setting.set(ColorSetting.PALETTE[index]);
             return null;
         }
     }
@@ -207,7 +189,7 @@ final class SettingWidgets {
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            super.draw(ui, mouseX, mouseY);
+            drawLabel(ui, 28);
             String key = module.getKey() == 0 ? "None" : Keyboard.getKeyName(module.getKey());
             String text = listening ? "Press key, Esc clears" : key;
             float w = ui.width(ui.small, text) + 16;

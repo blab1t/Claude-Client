@@ -16,7 +16,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /** Smooth system font baked into a texture at twice its size, so letters can sit between pixels. Covers Latin-1. */
-final class UiFont {
+public final class UiFont {
     private static final int FIRST = 32, LAST = 255, COLUMNS = 16, PAD = 3, OVERSAMPLE = 2;
     private static final String FAMILY = findFamily();
 
@@ -46,9 +46,10 @@ final class UiFont {
         BufferedImage image = new BufferedImage(textureWidth, textureHeight, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = graphics(image, font);
         for (int c = FIRST; c <= LAST; c++) {
-            int cell = c - FIRST;
-            graphics.drawString(String.valueOf((char) c), cell % COLUMNS * cellWidth + PAD,
-                    cell / COLUMNS * cellHeight + PAD + metrics.getAscent());
+            int cell = c - FIRST, left = cell % COLUMNS * cellWidth, top = cell / COLUMNS * cellHeight;
+            // Some glyphs are taller than their line and would show up under the letters above them.
+            graphics.setClip(left, top, cellWidth, cellHeight);
+            graphics.drawString(String.valueOf((char) c), left + PAD, top + PAD + metrics.getAscent());
         }
         graphics.dispose();
         texture = new DynamicTexture(image);

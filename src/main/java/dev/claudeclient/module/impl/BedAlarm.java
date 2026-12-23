@@ -1,5 +1,6 @@
 package dev.claudeclient.module.impl;
 
+import dev.claudeclient.gui.Render2D;
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
@@ -19,10 +20,14 @@ public final class BedAlarm extends Module {
     private static final int SCAN_CHUNKS = 2;
     private static final double OWN_BED_RANGE = 25;
 
-    private final NumberSetting distance = add(new NumberSetting("Distance", 15, 3, 40, 1));
-    private final BooleanSetting sound = add(new BooleanSetting("Sound", true));
-    private final NumberSetting volume = add(new NumberSetting("Volume %", 100, 10, 100, 5));
-    private final ColorSetting color = add(new ColorSetting("Color", 0xFF5C5C));
+    private final NumberSetting distance = add(new NumberSetting("Distance", 15, 3, 40, 1),
+            "How close an enemy has to get to your bed, in blocks.");
+    private final BooleanSetting sound = add(new BooleanSetting("Sound", true),
+            "Plays a sound every second while someone is there.");
+    private final NumberSetting volume = add(new NumberSetting("Volume %", 100, 10, 100, 5),
+            "How loud the sound is.");
+    private final ColorSetting color = add(new ColorSetting("Color", 0xFF5C5C),
+            "Color of the dot in the warning.");
 
     private final BedScanner scanner = new BedScanner();
     private World world;
@@ -56,7 +61,7 @@ public final class BedAlarm extends Module {
             return;
         }
         // While the bed is out of loaded range there is nothing to check.
-        if (!mc.theWorld.isBlockLoaded(bed)) return;
+        if (!mc.theWorld.isBlockLoaded(bed, false)) return;
         if (!BedScanner.isHead(mc.theWorld.getBlockState(bed))) {
             if (goneTicks++ < 100) warning = "Your bed is gone";
             return;
@@ -100,7 +105,9 @@ public final class BedAlarm extends Module {
     @SubscribeEvent
     public void onOverlay(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.TEXT || warning == null) return;
-        int x = (event.resolution.getScaledWidth() - mc.fontRendererObj.getStringWidth(warning)) / 2;
-        mc.fontRendererObj.drawStringWithShadow(warning, x, event.resolution.getScaledHeight() / 4f, color.argb(0xFF));
+        Render2D ui = Render2D.OVERLAY;
+        ui.begin();
+        ui.pill(warning, ui.screenWidth() / 2, ui.screenHeight() / 4, 0.5f, color.argb(0xFF));
+        ui.end();
     }
 }

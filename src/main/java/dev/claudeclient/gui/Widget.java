@@ -14,7 +14,7 @@ abstract class Widget {
     }
 
     /** Called every frame while the left button that clicked this widget is still down. */
-    void drag(float mouseX) {}
+    void drag(float mouseX, float mouseY) {}
 
     /** Handles a key while focused. Returns false to give up focus. */
     boolean key(char typed, int code) {
@@ -27,11 +27,6 @@ abstract class Widget {
     }
 
     void blur() {}
-
-    /** Shown at the bottom of the screen while hovered. */
-    String hint() {
-        return null;
-    }
 
     final boolean contains(float mouseX, float mouseY) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height();

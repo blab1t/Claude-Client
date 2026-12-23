@@ -1,11 +1,13 @@
 package dev.claudeclient.module;
 
-import dev.claudeclient.module.impl.AutoClicker;
+import dev.claudeclient.module.impl.AimAssist;
 import dev.claudeclient.module.impl.AntiBot;
+import dev.claudeclient.module.impl.AutoClicker;
 import dev.claudeclient.module.impl.BedAlarm;
 import dev.claudeclient.module.impl.BedEsp;
 import dev.claudeclient.module.impl.BridgeAssist;
 import dev.claudeclient.module.impl.EnemyArrows;
+import dev.claudeclient.module.impl.FastPlace;
 import dev.claudeclient.module.impl.Fullbright;
 import dev.claudeclient.module.impl.Hud;
 import dev.claudeclient.module.impl.ItemEsp;
@@ -29,12 +31,14 @@ public final class ModuleManager {
 
     public ModuleManager() {
         // Public modules. Premium ones are listed in premium/src/main/resources/META-INF/services.
-        register(new AutoClicker());
+        register(new AimAssist());
         register(new AntiBot());
+        register(new AutoClicker());
         register(new BedAlarm());
         register(new BedEsp());
         register(new BridgeAssist());
         register(new EnemyArrows());
+        register(new FastPlace());
         register(new Fullbright());
         register(new Hud());
         register(new ItemEsp());

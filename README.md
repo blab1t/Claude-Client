@@ -17,13 +17,19 @@ its contents in the public repo. Add `-Ppublic` to build or run without it.
 
 ## Add a module
 
-1. Extend `Module` in a public class. Add settings with `add(...)`. Use `@SubscribeEvent` methods for events.
+1. Extend `Module` in a public class. Add settings with `add(setting, "text")`; the GUI shows the text when the
+   setting is clicked. Use `@SubscribeEvent` methods for events.
    Setting types: `BooleanSetting`, `NumberSetting`, `ModeSetting`, `ColorSetting`.
+   Configs store values by setting name, so renaming a setting loses them.
 2. Public: register it in `ModuleManager`. Premium: add its class name to
    `premium/src/main/resources/META-INF/services/dev.claudeclient.module.Module`.
 
 The GUI, configs, key binds and whitelist then work without extra code. Never check the whitelist or register
 on the event bus yourself; `Module` does both.
+
+Helpers: `Players` picks targets, `Look` turns the view (really or silently), `Ballistics` predicts projectiles,
+`Draw3D` draws in the world and `Render2D.OVERLAY` on the screen. `Input.hold` holds a key, even one without a button.
+Take colors from `Theme`.
 
 ## Working on this together (people and AIs)
 

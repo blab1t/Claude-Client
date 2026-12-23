@@ -28,11 +28,16 @@ public final class BedEsp extends Module {
     private static final int DEFENSE_LAYERS = 4;
     private static final double BED_HEIGHT = 0.5625;
 
-    private final NumberSetting range = add(new NumberSetting("Range (chunks)", 5, 1, 10, 1));
-    private final ColorSetting color = add(new ColorSetting("Color", 0xFF5C5C));
-    private final BooleanSetting openSides = add(new BooleanSetting("Highlight open sides", true));
-    private final ColorSetting openColor = add(new ColorSetting("Open side color", 0xFFC145));
-    private final BooleanSetting defense = add(new BooleanSetting("List defense blocks", true));
+    private final NumberSetting range = add(new NumberSetting("Range (chunks)", 5, 1, 10, 1),
+            "How far around you beds are searched. A chunk is 16 blocks.");
+    private final ColorSetting color = add(new ColorSetting("Color", 0xFF5C5C),
+            "Color of the box around a bed.");
+    private final BooleanSetting openSides = add(new BooleanSetting("Highlight open sides", true),
+            "Marks sides with only air, water, fire and the like in front of them.");
+    private final ColorSetting openColor = add(new ColorSetting("Open side color", 0xFFC145),
+            "Color of the open sides and of the defense text.");
+    private final BooleanSetting defense = add(new BooleanSetting("List defense blocks", true),
+            "Names the blocks around the bed, the innermost layer first.");
 
     private final BedScanner scanner = new BedScanner();
     /** Defense text per bed, refreshed twice a second. */

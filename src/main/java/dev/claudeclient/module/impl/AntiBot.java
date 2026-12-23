@@ -19,8 +19,10 @@ import java.util.UUID;
 public final class AntiBot extends Module {
     private static AntiBot instance;
 
-    private final BooleanSetting hideNpcs = add(new BooleanSetting("Hide NPCs", true));
-    private final NumberSetting spawnGrace = add(new NumberSetting("Spawn grace (seconds)", 0, 0, 10, 0.5));
+    private final BooleanSetting hideNpcs = add(new BooleanSetting("Hide NPCs", true),
+            "Ignores players missing from the tab list, such as shopkeepers.");
+    private final NumberSetting spawnGrace = add(new NumberSetting("Spawn grace (seconds)", 0, 0, 10, 0.5),
+            "Ignores players this long after they appear, which is when anticheats spawn fake ones.");
     private final Map<UUID, Long> joinedAt = new HashMap<>();
 
     public AntiBot() {

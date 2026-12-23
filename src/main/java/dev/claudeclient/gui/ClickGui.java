@@ -15,9 +15,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** One draggable panel per category, plus one for the configs. */
+/** One draggable panel per category, plus one for the configs and one for the colors. */
 public final class ClickGui extends GuiScreen {
-    private static final float GAP = 8, SECOND_ROW = 230, FOOTER = 26;
+    private static final float GAP = Panel.GAP, WHEEL_STEP = 34;
 
     private final ConfigManager configs;
     private final ConfigWidgets configWidgets;
@@ -41,6 +41,8 @@ public final class ClickGui extends GuiScreen {
         }
         configWidgets = new ConfigWidgets(configs);
         panels.add(new Panel("Configs", configWidgets.widgets()));
+        panels.add(new Panel("Colors", ColorPanel.widgets()));
+        ConfigManager.apply("theme", Theme.SETTINGS, configs.state.get("theme"));
     }
 
     @Override
@@ -52,7 +54,7 @@ public final class ClickGui extends GuiScreen {
             placePanels();
             placed = true;
         }
-        // Keep every header reachable after a resize or after scrolling a panel off screen.
+        // Keep every header reachable after a resize.
         for (Panel panel : panels) {
             panel.x = Math.max(0, Math.min(panel.x, screenWidth() - Panel.WIDTH));
             panel.y = Math.max(0, Math.min(panel.y, screenHeight() - Panel.HEADER));
@@ -60,24 +62,35 @@ public final class ClickGui extends GuiScreen {
     }
 
     private void placePanels() {
-        float x = GAP, y = GAP;
-        for (Panel panel : panels) {
-            if (x > GAP && x + Panel.WIDTH > screenWidth()) {
-                x = GAP;
-                y += SECOND_ROW;
+        List<Panel> placed = new ArrayList<>(), unplaced = new ArrayList<>();
+        for (Panel panel : panels) (loadPosition(panel) ? placed : unplaced).add(panel);
+        for (Panel panel : unplaced) {
+            // The highest free spot in any column.
+            panel.y = Float.MAX_VALUE;
+            for (float x = GAP; x == GAP || x + Panel.WIDTH <= screenWidth(); x += Panel.WIDTH + GAP) {
+                float y = GAP;
+                for (Panel other : placed) {
+                    if (Math.abs(other.x - x) < Panel.WIDTH) y = Math.max(y, other.y + other.height() + GAP);
+                }
+                if (y >= panel.y) continue;
+                panel.x = x;
+                panel.y = y;
             }
+            placed.add(panel);
+        }
+    }
+
+    private boolean loadPosition(Panel panel) {
+        try {
+            JsonObject saved = configs.state.getAsJsonObject("layout").getAsJsonObject(panel.title);
+            float x = saved.get("x").getAsFloat(), y = saved.get("y").getAsFloat();
+            panel.open = saved.get("open").getAsBoolean();
             panel.x = x;
             panel.y = y;
-            x += Panel.WIDTH + GAP;
-            try {
-                JsonObject saved = configs.state.getAsJsonObject("layout").getAsJsonObject(panel.title);
-                float savedX = saved.get("x").getAsFloat(), savedY = saved.get("y").getAsFloat();
-                panel.open = saved.get("open").getAsBoolean();
-                panel.x = savedX;
-                panel.y = savedY;
-            } catch (RuntimeException e) {
-                // No usable saved layout for this panel: keep the default spot.
-            }
+            return true;
+        } catch (RuntimeException e) {
+            // No usable saved layout for this panel.
+            return false;
         }
     }
 
@@ -96,6 +109,7 @@ public final class ClickGui extends GuiScreen {
             layout.add(panel.title, json);
         }
         configs.state.add("layout", layout);
+        configs.state.add("theme", ConfigManager.toJson(Theme.SETTINGS));
         configs.save();
     }
 
@@ -108,27 +122,14 @@ public final class ClickGui extends GuiScreen {
             moving.x = mouseX - grabX;
             moving.y = mouseY - grabY;
         }
-        if (held != null) held.drag(mouseX);
+        if (held != null) held.drag(mouseX, mouseY);
 
         Panel top = panelAt(mouseX, mouseY);
         for (Panel panel : panels) panel.draw(ui, panel == top ? mouseX : -1, panel == top ? mouseY : -1);
-        Widget hovered = top == null ? null : top.widgetAt(mouseX, mouseY);
-        drawFooter(hovered == null ? null : hovered.hint());
-        ui.end();
-    }
-
-    private void drawFooter(String hint) {
-        float middle = screenHeight() - GAP - FOOTER / 2;
         boolean allowed = ServerWhitelist.isAllowed();
         String status = ClaudeClient.NAME + (ModuleManager.isPremium() ? " Premium" : "") + (allowed ? "" : ", paused on this server");
-        float statusWidth = ui.width(ui.small, status) + 34;
-        float statusLeft = screenWidth() - GAP - statusWidth;
-        ui.rect(statusLeft, middle - FOOTER / 2, statusWidth, FOOTER, FOOTER / 2, Theme.WINDOW);
-        ui.rect(statusLeft + 11, middle - 3.5f, 7, 7, 3.5f, allowed ? Theme.GOOD : Theme.ACCENT);
-        ui.text(ui.small, status, statusLeft + 23, middle, Theme.MUTED);
-        if (hint == null) return;
-        ui.rect(GAP, middle - FOOTER / 2, ui.width(ui.small, hint) + 24, FOOTER, FOOTER / 2, Theme.WINDOW);
-        ui.text(ui.small, hint, GAP + 12, middle, Theme.TEXT);
+        ui.pill(status, screenWidth() - GAP, screenHeight() - GAP - 13, 1, allowed ? Theme.GOOD : Theme.BAD);
+        ui.end();
     }
 
     @Override
@@ -166,13 +167,13 @@ public final class ClickGui extends GuiScreen {
         held = null;
     }
 
-    /** The wheel moves the panel under the mouse, for panels taller than the screen. */
+    /** The wheel scrolls the list under the mouse. */
     @Override
     public void handleMouseInput() throws IOException {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         Panel panel = wheel == 0 ? null : panelAt(mouseX(), mouseY());
-        if (panel != null) panel.y += Math.signum(wheel) * 28;
+        if (panel != null) panel.scroll(-Math.signum(wheel) * WHEEL_STEP);
     }
 
     @Override
@@ -199,11 +200,11 @@ public final class ClickGui extends GuiScreen {
     }
 
     private float screenWidth() {
-        return mc.displayWidth / ui.scale;
+        return ui.screenWidth();
     }
 
     private float screenHeight() {
-        return mc.displayHeight / ui.scale;
+        return ui.screenHeight();
     }
 
     private float mouseX() {

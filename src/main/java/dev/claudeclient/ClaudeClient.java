@@ -4,6 +4,7 @@ import dev.claudeclient.config.ConfigManager;
 import dev.claudeclient.gui.ClickGui;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.module.ModuleManager;
+import dev.claudeclient.util.Look;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.common.MinecraftForge;
@@ -35,6 +36,7 @@ public final class ClaudeClient {
         clickGui = new ClickGui(modules, configs);
         ClientRegistry.registerKeyBinding(openGui);
         MinecraftForge.EVENT_BUS.register(this);
+        MinecraftForge.EVENT_BUS.register(new Look());
     }
 
     @SubscribeEvent

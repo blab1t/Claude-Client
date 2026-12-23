@@ -19,6 +19,7 @@ import java.util.List;
 
 /** World overlays that show through walls. Call between {@link #begin} and {@link #end}, in world coordinates. */
 public final class Draw3D {
+    public static final float LINE_WIDTH = 1.6f;
     private static final RenderManager CAMERA = Minecraft.getMinecraft().getRenderManager();
 
     private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16), PROJECTION = BufferUtils.createFloatBuffer(16);
@@ -38,7 +39,7 @@ public final class Draw3D {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glLineWidth(1.6f);
+        GL11.glLineWidth(LINE_WIDTH);
     }
 
     public static void end() {
@@ -110,11 +111,13 @@ public final class Draw3D {
         GL11.glEnd();
     }
 
-    public static void line(List<Vec3> points, int argb) {
+    public static void line(List<Vec3> points, float width, int argb) {
         color(argb);
+        GL11.glLineWidth(width);
         GL11.glBegin(GL11.GL_LINE_STRIP);
         for (Vec3 point : points) vertex(point.xCoord, point.yCoord, point.zCoord);
         GL11.glEnd();
+        GL11.glLineWidth(LINE_WIDTH);
     }
 
     /** Text facing the camera that stays readable from far away. */

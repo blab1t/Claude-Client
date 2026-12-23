@@ -1,11 +1,17 @@
 package dev.claudeclient.util;
 
+import dev.claudeclient.module.impl.AntiBot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemAxe;
+import net.minecraft.item.ItemSword;
 import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Team;
-import dev.claudeclient.module.impl.AntiBot;
 
 public final class Players {
     private static final Minecraft mc = Minecraft.getMinecraft();
@@ -26,6 +32,18 @@ public final class Players {
     /** A real, living player who is not on our team. Use this for combat targeting. */
     public static boolean isEnemy(EntityPlayer player) {
         return isValidPlayer(player) && !mc.thePlayer.isOnSameTeam(player);
+    }
+
+    /** Something to fight: an enemy, or any living mob when those count too. Villagers are often shops. */
+    public static boolean isTarget(Entity entity, boolean mobs) {
+        if (entity instanceof EntityPlayer) return isEnemy((EntityPlayer) entity);
+        return mobs && entity instanceof EntityLiving && !(entity instanceof EntityVillager) && entity.isEntityAlive();
+    }
+
+    public static boolean holdsWeapon() {
+        if (mc.thePlayer.getHeldItem() == null) return false;
+        Item item = mc.thePlayer.getHeldItem().getItem();
+        return item instanceof ItemSword || item instanceof ItemAxe;
     }
 
     public static boolean isEnemyWithin(double blocks) {

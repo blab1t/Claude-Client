@@ -4,12 +4,17 @@ import dev.claudeclient.config.ConfigManager;
 import org.lwjgl.input.Keyboard;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-/** The Configs panel: switch between, create and delete configs. */
+/** The Configs panel. Works like the module panels: click to load, right-click or the dots for more. */
 final class ConfigWidgets {
+    private static final float HEADER = ModuleRow.HEADER, INDENT = ModuleRow.INDENT;
+
     private final ConfigManager configs;
     private final List<Widget> widgets = new ArrayList<>();
+    private final Map<String, Entry> entries = new HashMap<>();
     private final Create create = new Create();
 
     ConfigWidgets(ConfigManager configs) {
@@ -23,29 +28,67 @@ final class ConfigWidgets {
     /** Re-reads the folder, so files dropped in by hand show up when the GUI opens. */
     void refresh() {
         widgets.clear();
-        for (String name : configs.list()) widgets.add(new Entry(name));
+        for (String name : configs.list()) {
+            Entry entry = entries.computeIfAbsent(name, Entry::new);
+            entry.enabled = configs.countEnabled(name);
+            widgets.add(entry);
+        }
         widgets.add(create);
     }
 
-    private abstract static class Card extends Widget {
+    /** A row whose header can turn into a text field for a config name. */
+    private abstract static class NameRow extends Widget {
+        /** Null while not typing. */
+        String input;
+        private boolean taken;
+
+        final void drawInput(Render2D ui) {
+            float middle = y + HEADER / 2;
+            ui.rect(x, y + 1, width, HEADER - 2, 7, Theme.CONTROL);
+            boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
+            ui.text(ui.regular, input + (caret ? "|" : ""), x + INDENT, middle, Theme.TEXT);
+            if (taken) ui.textRight(ui.small, "Name taken", x + width - INDENT, middle, Theme.BAD);
+            else if (input.isEmpty()) ui.text(ui.regular, "Name, then Enter", x + INDENT + 5, middle, Theme.MUTED);
+        }
+
+        /** Returns false when the name is taken. */
+        abstract boolean submit(String name);
+
         @Override
-        float height() {
-            return 28;
+        final boolean wantsKeys() {
+            return input != null;
         }
 
-        final float middle() {
-            return y + 14;
+        @Override
+        final boolean key(char typed, int code) {
+            if (code == Keyboard.KEY_ESCAPE) return false;
+            if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) {
+                taken = !input.isEmpty() && !submit(input);
+                return taken;
+            }
+            taken = false;
+            String longer = input + (typed == ' ' ? '-' : typed);
+            if (code == Keyboard.KEY_BACK) input = input.substring(0, Math.max(0, input.length() - 1));
+            else if (longer.matches(ConfigManager.NAME_PATTERN)) input = longer;
+            return true;
         }
 
-        final void background(Render2D ui, boolean hovered) {
-            if (hovered) ui.rect(x, y + 1, width, height() - 2, 7, Theme.CARD_HOVER);
+        @Override
+        final void blur() {
+            input = null;
+            taken = false;
         }
     }
 
-    private final class Entry extends Card {
+    private final class Entry extends NameRow {
+        private static final float ACTION = 24;
+        private static final int RENAME = 0, DUPLICATE = 1, DELETE = 2, ACTIONS = 3;
+
         private final String name;
-        private boolean confirming;
-        private float deleteLeft;
+        private final Note note = new Note("In use. Every change is saved on its own.");
+        private int enabled;
+        private boolean expanded, confirming;
+        private float on, open, hover;
 
         Entry(String name) {
             this.name = name;
@@ -55,54 +98,123 @@ final class ConfigWidgets {
             return name.equalsIgnoreCase(configs.getCurrent());
         }
 
+        private float actionsHeight() {
+            return ACTIONS * ACTION + 8 + (selected() ? note.height() : 0);
+        }
+
+        @Override
+        float height() {
+            return HEADER + actionsHeight() * open;
+        }
+
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            boolean hovered = contains(mouseX, mouseY);
-            if (!hovered) confirming = false;
-            background(ui, hovered);
-            if (selected()) ui.rect(x, y + 1, width, height() - 2, 7, Theme.ACCENT);
-            ui.text(ui.regular, name, x + 8, middle(), selected() ? Theme.ON_ACCENT : Theme.MUTED);
-            String action = confirming ? "Sure?" : "Delete";
-            deleteLeft = x + width - 8 - ui.width(ui.small, action);
-            if (!selected() && hovered) ui.text(ui.small, action, deleteLeft, middle(), confirming ? Theme.ACCENT : Theme.MUTED);
+            open = ui.approach(open, expanded ? 1 : 0);
+            on = ui.approach(on, selected() ? 1 : 0);
+            boolean onHeader = contains(mouseX, mouseY) && mouseY < y + HEADER;
+            hover = ui.approach(hover, onHeader ? 1 : 0);
+            if (open > 0) ui.rect(x, y + 1, width, height() - 2, 7, Theme.fade(Theme.CARD, open));
+            if (input != null) {
+                drawInput(ui);
+            } else {
+                int base = Theme.fade(Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover), Math.max(hover, open));
+                ui.rect(x, y + 1, width, HEADER - 2, 7, Theme.mix(base, Theme.ACCENT, on));
+                int text = Theme.mix(Theme.MUTED, Theme.ON_ACCENT, on);
+                String count = (selected() ? configs.countEnabled(name) : enabled) + " on";
+                float right = x + width - ModuleRow.DOTS, middle = y + HEADER / 2;
+                ui.text(ui.regular, ui.fit(ui.regular, name, right - x - INDENT - ui.width(ui.small, count) - 6), x + INDENT, middle, text);
+                ui.textRight(ui.small, count, right, middle, Theme.fade(text, 0.75f));
+                ModuleRow.drawDots(ui, this, text);
+            }
+            if (open > 0) drawActions(ui, mouseX, mouseY);
+        }
+
+        private void drawActions(Render2D ui, float mouseX, float mouseY) {
+            ui.clip(x, y + HEADER, width, height() - HEADER);
+            int pointed = contains(mouseX, mouseY) ? actionAt(mouseY) : -1;
+            if (pointed != DELETE) confirming = false;
+            for (int i = 0; i < ACTIONS; i++) {
+                float top = y + HEADER + 4 + i * ACTION;
+                boolean blocked = i == DELETE && selected();
+                if (i == pointed && !blocked) ui.rect(x + 4, top, width - 8, ACTION, 6, Theme.CONTROL);
+                String label = i == RENAME ? "Rename" : i == DUPLICATE ? "Duplicate" : blocked && pointed == DELETE ? "Load another one first" : confirming ? "Click again to delete" : "Delete";
+                ui.text(ui.small, label, x + INDENT + 4, top + ACTION / 2, i == DELETE && !blocked && i == pointed ? Theme.BAD : blocked ? Theme.MUTED : Theme.TEXT);
+            }
+            if (selected()) {
+                note.x = x + INDENT + 4;
+                note.y = y + HEADER + 4 + ACTIONS * ACTION;
+                note.width = width - INDENT * 2 - 8;
+                note.draw(ui, mouseX, mouseY);
+            }
+            ui.unclip();
+        }
+
+        private int actionAt(float mouseY) {
+            return (int) Math.floor((mouseY - y - HEADER - 4) / ACTION);
         }
 
         @Override
         Widget click(float mouseX, float mouseY, int button) {
-            if (button != 0 || selected()) return null;
-            if (mouseX < deleteLeft - 8) {
-                configs.switchTo(name);
+            if (mouseY < y + HEADER) {
+                if (button == 1 || button == 0 && mouseX >= x + width - ModuleRow.DOTS) {
+                    expanded = !expanded;
+                } else if (button == 0 && !selected()) {
+                    configs.switchTo(name);
+                    refresh();
+                }
+                return null;
+            }
+            int action = button == 0 ? actionAt(mouseY) : -1;
+            if (action == RENAME) {
+                input = name;
+                return this;
+            }
+            if (action == DUPLICATE) {
+                configs.duplicate(name);
                 refresh();
-            } else if (confirming) {
-                configs.delete(name);
-                refresh();
-            } else {
-                confirming = true;
+            } else if (action == DELETE && !selected()) {
+                if (confirming) {
+                    configs.delete(name);
+                    refresh();
+                }
+                confirming = !confirming;
             }
             return null;
         }
 
         @Override
-        String hint() {
-            return selected() ? "Selected. Changes save on their own." : confirming ? "Click again to delete this config." : "Click to load.";
+        boolean submit(String to) {
+            if (!configs.rename(name, to)) return false;
+            // The entry under the new name starts out like this one, so nothing jumps.
+            Entry renamed = new Entry(to);
+            renamed.on = on;
+            renamed.open = open;
+            renamed.expanded = expanded;
+            entries.remove(name);
+            entries.put(to, renamed);
+            refresh();
+            return true;
         }
     }
 
-    private final class Create extends Card {
-        /** Null while not typing. */
-        private String input;
-        private boolean failed;
+    /** Starts a config from scratch. For a copy there is Duplicate. */
+    private final class Create extends NameRow {
+        private float hover;
+
+        @Override
+        float height() {
+            return HEADER;
+        }
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
-            background(ui, input != null || contains(mouseX, mouseY));
-            if (input == null) {
-                ui.text(ui.regular, "+  New config", x + 8, middle(), Theme.MUTED);
+            hover = ui.approach(hover, contains(mouseX, mouseY) ? 1 : 0);
+            if (input != null) {
+                drawInput(ui);
                 return;
             }
-            boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
-            ui.text(ui.regular, input + (caret ? "|" : ""), x + 8, middle(), Theme.TEXT);
-            if (failed) ui.textRight(ui.small, "Name taken", x + width - 8, middle(), Theme.ACCENT);
+            ui.rect(x, y + 1, width, HEADER - 2, 7, Theme.fade(Theme.CARD_HOVER, hover));
+            ui.text(ui.regular, "+  New config", x + INDENT, y + HEADER / 2, Theme.mix(Theme.MUTED, Theme.TEXT, hover));
         }
 
         @Override
@@ -112,37 +224,10 @@ final class ConfigWidgets {
         }
 
         @Override
-        boolean wantsKeys() {
-            return input != null;
-        }
-
-        @Override
-        boolean key(char typed, int code) {
-            if (code == Keyboard.KEY_ESCAPE) return false;
-            if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) {
-                if (input.isEmpty()) return false;
-                failed = !configs.create(input);
-                if (!failed) refresh();
-                return failed;
-            }
-            failed = false;
-            if (code == Keyboard.KEY_BACK) {
-                if (!input.isEmpty()) input = input.substring(0, input.length() - 1);
-            } else if ((input + typed).matches(ConfigManager.NAME_PATTERN)) {
-                input += typed;
-            }
+        boolean submit(String name) {
+            if (!configs.create(name)) return false;
+            refresh();
             return true;
-        }
-
-        @Override
-        void blur() {
-            input = null;
-            failed = false;
-        }
-
-        @Override
-        String hint() {
-            return "Copies the current setup. Type a name, then press Enter.";
         }
     }
 }
