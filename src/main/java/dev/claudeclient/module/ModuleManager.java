@@ -1,0 +1,63 @@
+package dev.claudeclient.module;
+
+import dev.claudeclient.module.impl.AutoClicker;
+import dev.claudeclient.module.impl.BedAlarm;
+import dev.claudeclient.module.impl.BedEsp;
+import dev.claudeclient.module.impl.BridgeAssist;
+import dev.claudeclient.module.impl.EnemyArrows;
+import dev.claudeclient.module.impl.Fullbright;
+import dev.claudeclient.module.impl.Hud;
+import dev.claudeclient.module.impl.ItemEsp;
+import dev.claudeclient.module.impl.KbDisplace;
+import dev.claudeclient.module.impl.PlayerEsp;
+import dev.claudeclient.module.impl.ProjectileWarning;
+import dev.claudeclient.module.impl.Sprint;
+import dev.claudeclient.module.impl.Trajectories;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Map;
+import java.util.ServiceLoader;
+import java.util.TreeMap;
+
+public final class ModuleManager {
+    private static final String PREMIUM_LIST = "/META-INF/services/" + Module.class.getName();
+
+    private final Map<String, Module> modules = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+
+    public ModuleManager() {
+        // Public modules. Premium ones are listed in premium/src/main/resources/META-INF/services.
+        register(new AutoClicker());
+        register(new BedAlarm());
+        register(new BedEsp());
+        register(new BridgeAssist());
+        register(new EnemyArrows());
+        register(new Fullbright());
+        register(new Hud());
+        register(new ItemEsp());
+        register(new KbDisplace());
+        register(new PlayerEsp());
+        register(new ProjectileWarning());
+        register(new Sprint());
+        register(new Trajectories());
+        for (Module module : ServiceLoader.load(Module.class, Module.class.getClassLoader())) register(module);
+    }
+
+    private void register(Module module) {
+        if (modules.put(module.name, module) != null) {
+            throw new IllegalStateException("Two modules are named " + module.name);
+        }
+    }
+
+    public Collection<Module> all() {
+        return Collections.unmodifiableCollection(modules.values());
+    }
+
+    public void refresh(boolean allowed) {
+        for (Module module : modules.values()) module.refresh(allowed);
+    }
+
+    public static boolean isPremium() {
+        return Module.class.getResource(PREMIUM_LIST) != null;
+    }
+}

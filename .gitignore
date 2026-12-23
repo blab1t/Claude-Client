@@ -1,0 +1,11 @@
+# Private code. Lives in its own private repo and must never be committed here.
+/premium/
+
+.gradle/
+build/
+run/
+logs/
+.idea/
+*.iml
+.vscode/
+.claude-flow/

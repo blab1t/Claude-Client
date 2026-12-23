@@ -1,0 +1,9 @@
+[
+  {
+    "modid": "claudeclient",
+    "name": "ClaudeClient",
+    "description": "Modular client for anticheat test servers.",
+    "version": "${version}",
+    "mcversion": "1.8.9"
+  }
+]

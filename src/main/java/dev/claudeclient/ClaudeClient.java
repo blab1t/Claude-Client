@@ -1,0 +1,62 @@
+package dev.claudeclient;
+
+import dev.claudeclient.config.ConfigManager;
+import dev.claudeclient.gui.ClickGui;
+import dev.claudeclient.module.Module;
+import dev.claudeclient.module.ModuleManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.lwjgl.input.Keyboard;
+
+import java.io.File;
+
+@Mod(modid = "claudeclient", useMetadata = true, clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
+public final class ClaudeClient {
+    public static final String NAME = "ClaudeClient";
+
+    public static ModuleManager modules;
+    public static ConfigManager configs;
+
+    private final KeyBinding openGui = new KeyBinding("Open ClickGUI", Keyboard.KEY_RSHIFT, NAME);
+    private ClickGui clickGui;
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        modules = new ModuleManager();
+        configs = new ConfigManager(new File(Minecraft.getMinecraft().mcDataDir, "claudeclient"), modules.all());
+        configs.loadLast();
+        clickGui = new ClickGui(modules, configs);
+        ClientRegistry.registerKeyBinding(openGui);
+        MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) modules.refresh(ServerWhitelist.isAllowed());
+    }
+
+    @SubscribeEvent
+    public void onKey(InputEvent.KeyInputEvent event) {
+        if (openGui.isPressed()) {
+            Minecraft.getMinecraft().displayGuiScreen(clickGui);
+            return;
+        }
+        int key = Keyboard.getEventKey();
+        if (key == Keyboard.KEY_NONE || !Keyboard.getEventKeyState() || Keyboard.isRepeatEvent()) return;
+        boolean toggled = false;
+        for (Module module : modules.all()) {
+            if (module.getKey() == key) {
+                module.toggle();
+                toggled = true;
+            }
+        }
+        if (toggled) configs.save();
+    }
+}

@@ -1,0 +1,119 @@
+package dev.claudeclient.module.impl;
+
+import dev.claudeclient.module.Category;
+import dev.claudeclient.module.Module;
+import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.ColorSetting;
+import dev.claudeclient.setting.NumberSetting;
+import dev.claudeclient.util.BedScanner;
+import dev.claudeclient.util.Draw3D;
+import net.minecraft.block.BlockBed;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.EnumFacing;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public final class BedEsp extends Module {
+    private static final int DEFENSE_LAYERS = 4;
+    private static final double BED_HEIGHT = 0.5625;
+
+    private final NumberSetting range = add(new NumberSetting("Range (chunks)", 5, 1, 10, 1));
+    private final ColorSetting color = add(new ColorSetting("Color", 0xFF5C5C));
+    private final BooleanSetting openSides = add(new BooleanSetting("Highlight open sides", true));
+    private final ColorSetting openColor = add(new ColorSetting("Open side color", 0xFFC145));
+    private final BooleanSetting defense = add(new BooleanSetting("List defense blocks", true));
+
+    private final BedScanner scanner = new BedScanner();
+    /** Defense text per bed, refreshed twice a second. */
+    private final Map<BlockPos, String> defenses = new HashMap<>();
+    private int ticks;
+
+    public BedEsp() {
+        super("BedESP", Category.RENDER, "Boxes beds, their open sides and what protects them.");
+    }
+
+    @Override
+    protected void onDisable() {
+        scanner.clear();
+        defenses.clear();
+    }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || mc.theWorld == null || mc.thePlayer == null) return;
+        scanner.update(range.get().intValue());
+        if (ticks++ % 10 != 0) return;
+        defenses.clear();
+        if (!defense.get()) return;
+        for (BlockPos head : scanner.beds()) defenses.put(head, describeDefense(head));
+    }
+
+    /** Follows the solid blocks outwards from the bed and names them, innermost layer first. */
+    private String describeDefense(BlockPos head) {
+        BlockPos foot = BedScanner.footOf(head);
+        Set<BlockPos> seen = new HashSet<>(Arrays.asList(head, foot));
+        List<BlockPos> layer = Arrays.asList(head, foot);
+        Set<String> names = new LinkedHashSet<>();
+        for (int depth = 0; depth < DEFENSE_LAYERS && !layer.isEmpty(); depth++) {
+            List<BlockPos> next = new ArrayList<>();
+            for (BlockPos pos : layer) {
+                for (EnumFacing side : EnumFacing.VALUES) {
+                    BlockPos neighbor = pos.offset(side);
+                    // Anything below the bed is the island itself.
+                    if (neighbor.getY() < head.getY() || !seen.add(neighbor) || isOpen(neighbor)) continue;
+                    names.add(mc.theWorld.getBlockState(neighbor).getBlock().getLocalizedName());
+                    next.add(neighbor);
+                }
+            }
+            layer = next;
+        }
+        return names.isEmpty() ? "No defense" : String.join(", ", names);
+    }
+
+    @SubscribeEvent
+    public void onRender(RenderWorldLastEvent event) {
+        Draw3D.begin();
+        for (BlockPos head : scanner.beds()) {
+            BlockPos foot = BedScanner.footOf(head);
+            draw(head, foot, mc.theWorld.getBlockState(head).getValue(BlockBed.FACING).getOpposite());
+            String text = defenses.get(head);
+            if (text != null) {
+                Draw3D.label(text, (head.getX() + foot.getX() + 1) / 2.0, head.getY() + 1.4, (head.getZ() + foot.getZ() + 1) / 2.0, openColor.argb(0xFF));
+            }
+        }
+        Draw3D.end();
+    }
+
+    private void draw(BlockPos head, BlockPos foot, EnumFacing toFoot) {
+        AxisAlignedBB box = half(head).union(half(foot));
+        Draw3D.fill(box, color.argb(0x38));
+        if (openSides.get()) {
+            for (EnumFacing side : EnumFacing.VALUES) {
+                if (side == EnumFacing.DOWN) continue;
+                if (side != toFoot && isOpen(head.offset(side))) Draw3D.face(half(head), side, openColor.argb(0xA0));
+                if (side != toFoot.getOpposite() && isOpen(foot.offset(side))) Draw3D.face(half(foot), side, openColor.argb(0xA0));
+            }
+        }
+        Draw3D.outline(box, color.argb(0xFF));
+    }
+
+    private static AxisAlignedBB half(BlockPos pos) {
+        return new AxisAlignedBB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + BED_HEIGHT, pos.getZ() + 1);
+    }
+
+    /** Air, water, lava, fire, plants and the like. */
+    private boolean isOpen(BlockPos pos) {
+        return !mc.theWorld.getBlockState(pos).getBlock().getMaterial().isSolid();
+    }
+}

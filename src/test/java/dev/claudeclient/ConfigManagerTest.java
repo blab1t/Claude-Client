@@ -1,0 +1,105 @@
+package dev.claudeclient;
+
+import dev.claudeclient.config.ConfigManager;
+import dev.claudeclient.module.Category;
+import dev.claudeclient.module.Module;
+import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.ModeSetting;
+import dev.claudeclient.setting.NumberSetting;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class ConfigManagerTest {
+    private static final class Fake extends Module {
+        final NumberSetting range = add(new NumberSetting("Range", 3, 0, 6, 0.1));
+        final ModeSetting mode = add(new ModeSetting("Mode", "A", "A", "B"));
+        final BooleanSetting flag = add(new BooleanSetting("Flag", false));
+
+        Fake(String name) {
+            super(name, Category.MISC, "");
+        }
+    }
+
+    @Rule
+    public final TemporaryFolder folder = new TemporaryFolder();
+    private final Fake module = new Fake("Fake");
+    private ConfigManager configs;
+
+    @Before
+    public void setUp() {
+        configs = new ConfigManager(folder.getRoot(), Collections.<Module>singleton(module));
+        configs.loadLast();
+    }
+
+    private File file(String name) {
+        return new File(folder.getRoot(), "configs/" + name);
+    }
+
+    @Test
+    public void configsKeepTheirOwnValues() {
+        assertTrue(configs.create("legit"));
+        module.setEnabled(true);
+        module.setKey(19);
+        module.range.set(4.234);
+        module.mode.set("B");
+        module.flag.set(true);
+        assertTrue(configs.switchTo("default"));
+        assertFalse(module.isEnabled());
+        assertEquals(0, module.getKey());
+        assertEquals(3, module.range.get(), 0);
+
+        assertTrue(configs.switchTo("legit"));
+        assertTrue(module.isEnabled() && module.flag.get());
+        assertEquals(19, module.getKey());
+        assertEquals(4.2, module.range.get(), 0);
+        assertEquals("B", module.mode.get());
+
+        ConfigManager restarted = new ConfigManager(folder.getRoot(), Collections.<Module>singleton(new Fake("Fake")));
+        restarted.loadLast();
+        assertEquals("legit", restarted.getCurrent());
+    }
+
+    @Test
+    public void publicClientKeepsPremiumModules() {
+        Fake premium = new Fake("Premium");
+        ConfigManager full = new ConfigManager(folder.getRoot(), Arrays.<Module>asList(module, premium));
+        full.loadLast();
+        premium.range.set(5.0);
+        full.save();
+
+        assertTrue(configs.load("default"));
+        configs.save();
+        premium.range.reset();
+        assertTrue(full.load("default"));
+        assertEquals(5, premium.range.get(), 0);
+    }
+
+    @Test
+    public void badInputIsContained() throws Exception {
+        assertFalse(configs.create("../evil"));
+        assertFalse(configs.create("default"));
+        assertFalse(configs.delete("default"));
+
+        Files.write(file("odd.json").toPath(), "{\"Fake\":{\"enabled\":true,\"settings\":{\"Range\":\"x\",\"Mode\":\"Z\",\"Flag\":true}}}".getBytes("UTF-8"));
+        assertTrue(configs.load("odd"));
+        assertEquals(3, module.range.get(), 0);
+        assertEquals("A", module.mode.get());
+        assertTrue(module.isEnabled() && module.flag.get());
+
+        Files.write(file("broken.json").toPath(), "{nope".getBytes("UTF-8"));
+        assertFalse(configs.load("broken"));
+        assertEquals("odd", configs.getCurrent());
+        assertTrue(file("broken.json.broken").exists());
+    }
+}
