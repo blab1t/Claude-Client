@@ -25,8 +25,8 @@ public final class ModeSetting extends Setting<String> {
         return get().equals(mode);
     }
 
-    public void cycle(int offset) {
-        set(modes.get(Math.floorMod(modes.indexOf(get()) + offset, modes.size())));
+    public void next() {
+        set(modes.get((modes.indexOf(get()) + 1) % modes.size()));
     }
 
     @Override

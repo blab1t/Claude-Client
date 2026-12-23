@@ -24,6 +24,8 @@ public final class Look {
     private static boolean headIsOff;
     /** Forward, back, left and right as they were before {@link #keepDirection} changed them, or null. */
     private static boolean[] realKeys;
+    /** Degrees by which the last tick's walking missed the wanted direction. The next one misses the other way. */
+    private static double missed;
 
     /** Degrees the view turns per mouse count at the player's sensitivity. */
     public static double step() {
@@ -100,21 +102,26 @@ public final class Look {
     /** First of all tick end handlers, so that every module sees the real view again. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onTickEnd(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || turned == null) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        if (realKeys != null) press(realKeys);
+        realKeys = null;
+        if (turned == null) return;
         turned.rotationYaw = turned.prevRotationYaw = realYaw;
         turned.rotationPitch = turned.prevRotationPitch = realPitch;
         // In third person the head stays turned until the next tick, which shows what other players see.
         if (mc.gameSettings.thirdPersonView == 0) turned.rotationYawHead = realYaw;
         else headIsOff = true;
+        // The hand on the screen lags behind the view and would swing along with the turn.
+        turned.renderArmYaw = turned.prevRenderArmYaw + (realYaw - turned.prevRenderArmYaw) / 2;
+        turned.renderArmPitch = turned.prevRenderArmPitch + (realPitch - turned.prevRenderArmPitch) / 2;
         turned = null;
-        if (realKeys != null) press(realKeys);
-        realKeys = null;
     }
 
     /** Last, when all silent turns of this tick are known. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && turned != null && event.player == turned) keepDirection(turned.rotationYaw - realYaw);
+        if (event.phase != TickEvent.Phase.START || event.player != mc.thePlayer) return;
+        if (turned != null || missed != 0) keepDirection(turned == null ? 0 : turned.rotationYaw - realYaw);
     }
 
     /** Movement follows the turned view, so other keys are pressed to keep walking where the own screen faces. */
@@ -122,11 +129,16 @@ public final class Look {
         GameSettings keys = mc.gameSettings;
         boolean[] before = {keys.keyBindForward.isKeyDown(), keys.keyBindBack.isKeyDown(), keys.keyBindLeft.isKeyDown(), keys.keyBindRight.isKeyDown()};
         int ahead = (before[0] ? 1 : 0) - (before[1] ? 1 : 0), right = (before[3] ? 1 : 0) - (before[2] ? 1 : 0);
+        double makeUp = missed;
+        missed = 0;
         if (ahead == 0 && right == 0) return;
-        double wanted = MathHelper.wrapAngleTo180_double(Math.toDegrees(Math.atan2(right, ahead)) - turn);
+        double wanted = MathHelper.wrapAngleTo180_double(Math.toDegrees(Math.atan2(right, ahead)) - turn - makeUp);
         long eighths = Math.round(wanted / 45);
         // Sprinting stops without a forward key, and the sprint is what gives a hit its knockback.
-        if (turned.isSprinting() && Math.abs(eighths) > 1) eighths = Math.round(Math.signum(wanted));
+        if (mc.thePlayer.isSprinting() && Math.abs(eighths) > 1) {
+            eighths = Math.round(Math.signum(wanted));
+            missed = MathHelper.clamp_double(eighths * 45 - wanted, -90, 90);
+        }
         ahead = (int) Math.round(Math.cos(Math.toRadians(eighths * 45)));
         right = (int) Math.round(Math.sin(Math.toRadians(eighths * 45)));
         realKeys = before;

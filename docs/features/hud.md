@@ -8,3 +8,6 @@
   Done: same font, rounded rows and colors. Draw on screen with `Render2D.OVERLAY`, not with the Minecraft font.
 - 2026-12-23: More compact.
   Done: small text and rows a third lower and narrower. "Size %" scales all of it.
+- 2026-12-23: Text a bit bigger, but the list even more compact.
+  Done: text 13 instead of 11, lines 12 high instead of 14, no gaps, one block with the accent line at the edge.
+  All backgrounds are drawn before all names, because letters like g reach into the next line.

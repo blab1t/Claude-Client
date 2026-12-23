@@ -16,14 +16,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Rows like the ones in the click GUI. They slide in and out as modules are toggled. */
+/** One block in the colors of the click GUI, a line per module. Lines slide in and out as modules are toggled. */
 public final class Hud extends Module {
-    private static final float ROW = 13, GAP = 1, PADDING = 5, BAR = 2;
+    private static final float ROW = 12, PADDING = 4, BAR = 1.5f, RADIUS = 4;
 
     private final ModeSetting side = add(new ModeSetting("Side", "Right", "Left", "Right"),
             "Which side of the screen the list is on.");
     private final BooleanSetting background = add(new BooleanSetting("Background", true),
-            "Puts each name on a row like in this menu.");
+            "Puts the names on a dark block like in this menu.");
     private final NumberSetting size = add(new NumberSetting("Size %", 90, 50, 150, 10),
             "How big the list is.");
     private final NumberSetting margin = add(new NumberSetting("Margin", 8, 0, 60, 1),
@@ -50,26 +50,53 @@ public final class Hud extends Module {
             shown.put(module, in);
             if (in > 0) rows.add(module);
         }
-        rows.sort((a, b) -> Float.compare(ui.width(ui.small, b.name), ui.width(ui.small, a.name)));
-        float y = margin.get().floatValue();
+        rows.sort((a, b) -> Float.compare(width(b), width(a)));
+        // Letters reach into the next line, so all backgrounds come first.
+        if (background.get()) drawBlock(rows);
+        float y = top();
         for (Module module : rows) {
             float in = shown.get(module);
-            drawRow(module.name, y, in);
-            y += (ROW + GAP) * in;
+            drawName(module, y, in);
+            y += ui.pixels(ROW) * in;
         }
         ui.end();
     }
 
-    private void drawRow(String name, float y, float in) {
+    private float top() {
+        return ui.pixels(margin.get().floatValue());
+    }
+
+    private float width(Module module) {
+        return ui.width(ui.regular, module.name) + PADDING * 2 + BAR;
+    }
+
+    /** Left end of a line that has slid in that far. */
+    private float left(Module module, float in) {
+        float width = width(module), edge = margin.get().floatValue(), outside = (width + edge) * (1 - in);
+        return side.is("Right") ? ui.screenWidth() - edge - width + outside : edge - outside;
+    }
+
+    /** One shape out of all lines. Only the corners that stick out are round. */
+    private void drawBlock(List<Module> rows) {
+        float y = top(), height = ui.pixels(ROW);
+        for (int i = 0; i < rows.size(); i++) {
+            float in = shown.get(rows.get(i)), width = width(rows.get(i)), x = left(rows.get(i), in);
+            float corner = i + 1 == rows.size() ? RADIUS : Math.min(RADIUS, width - width(rows.get(i + 1)));
+            float above = i == 0 ? 0 : RADIUS;
+            ui.clip(x, y, width, height);
+            ui.rect(side.is("Right") ? x : x - RADIUS, y - above, width + RADIUS, height + above + ui.pixels(1), corner, Theme.fade(Theme.WINDOW, 0.88f * in));
+            ui.unclip();
+            y += height * in;
+        }
+    }
+
+    private void drawName(Module module, float y, float in) {
         boolean right = side.is("Right");
-        float width = ui.width(ui.small, name) + PADDING * 2 + BAR + 2, edge = margin.get().floatValue();
-        float outside = (width + edge) * (1 - in);
-        float x = right ? ui.screenWidth() - edge - width + outside : edge - outside;
-        if (background.get()) ui.rect(x, y, width, ROW, 4, Theme.fade(Theme.WINDOW, 0.88f * in));
-        ui.rect(right ? x + width - 3 - BAR : x + 3, y + 3, BAR, ROW - 6, BAR / 2, Theme.fade(Theme.ACCENT, in));
+        float x = left(module, in), height = ui.pixels(ROW);
+        ui.rect(right ? x + width(module) - BAR : x, y, BAR, height, 0, Theme.fade(Theme.ACCENT, in));
         // Letters sit a bit low in their line.
-        float textX = right ? x + PADDING : x + PADDING + BAR + 2, middle = y + ROW / 2 - 0.7f;
-        if (background.get()) ui.text(ui.small, name, textX, middle, Theme.fade(Theme.TEXT, in));
-        else ui.shadowText(ui.small, name, textX + ui.width(ui.small, name) / 2, middle, Theme.fade(Theme.TEXT, in));
+        float textX = right ? x + PADDING : x + PADDING + BAR, middle = y + height / 2 - 0.8f;
+        if (background.get()) ui.text(ui.regular, module.name, textX, middle, Theme.fade(Theme.TEXT, in));
+        else ui.shadowText(ui.regular, module.name, textX + ui.width(ui.regular, module.name) / 2, middle, Theme.fade(Theme.TEXT, in));
     }
 }

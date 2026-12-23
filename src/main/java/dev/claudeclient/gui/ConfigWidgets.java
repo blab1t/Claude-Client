@@ -86,12 +86,15 @@ final class ConfigWidgets {
 
         private final String name;
         private final Note note = new Note("In use. Every change is saved on its own.");
+        private final Widget bind;
         private int enabled;
         private boolean expanded, confirming;
         private float on, open, hover;
 
         Entry(String name) {
             this.name = name;
+            bind = new Explained(new SettingWidgets.Bind(() -> configs.getKey(name), key -> configs.setKey(name, key)),
+                    "Click, then press the key that loads this config in the game.");
         }
 
         private boolean selected() {
@@ -99,7 +102,7 @@ final class ConfigWidgets {
         }
 
         private float actionsHeight() {
-            return ACTIONS * ACTION + 8 + (selected() ? note.height() : 0);
+            return ACTIONS * ACTION + 8 + bind.height() + (selected() ? note.height() : 0);
         }
 
         @Override
@@ -140,11 +143,13 @@ final class ConfigWidgets {
                 String label = i == RENAME ? "Rename" : i == DUPLICATE ? "Duplicate" : blocked && pointed == DELETE ? "Load another one first" : confirming ? "Click again to delete" : "Delete";
                 ui.text(ui.small, label, x + INDENT + 4, top + ACTION / 2, i == DELETE && !blocked && i == pointed ? Theme.BAD : blocked ? Theme.MUTED : Theme.TEXT);
             }
-            if (selected()) {
-                note.x = x + INDENT + 4;
-                note.y = y + HEADER + 4 + ACTIONS * ACTION;
-                note.width = width - INDENT * 2 - 8;
-                note.draw(ui, mouseX, mouseY);
+            float below = y + HEADER + 4 + ACTIONS * ACTION;
+            for (Widget widget : selected() ? new Widget[]{bind, note} : new Widget[]{bind}) {
+                widget.x = x + INDENT + 4;
+                widget.y = below;
+                widget.width = width - INDENT * 2 - 8;
+                widget.draw(ui, mouseX, mouseY);
+                below += widget.height();
             }
             ui.unclip();
         }
@@ -164,6 +169,7 @@ final class ConfigWidgets {
                 }
                 return null;
             }
+            if (bind.contains(mouseX, mouseY)) return bind.click(mouseX, mouseY, button);
             int action = button == 0 ? actionAt(mouseY) : -1;
             if (action == RENAME) {
                 input = name;

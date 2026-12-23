@@ -18,6 +18,7 @@ import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class ConfigManagerTest {
@@ -103,6 +104,30 @@ public class ConfigManagerTest {
         assertEquals(5, module.range.get(), 0);
         assertTrue(configs.switchTo("main"));
         assertEquals(1, module.range.get(), 0);
+    }
+
+    @Test
+    public void keysBelongToConfigs() {
+        assertTrue(configs.create("legit"));
+        configs.setKey("legit", 34);
+        configs.setKey("default", 35);
+        assertEquals("legit", configs.withKey(34));
+        assertTrue(configs.rename("legit", "Legit"));
+        assertTrue(configs.rename("default", "main"));
+        assertTrue(configs.save());
+
+        ConfigManager restarted = new ConfigManager(folder.getRoot(), Collections.<Module>singleton(module));
+        restarted.loadLast();
+        assertEquals("Legit", restarted.withKey(34));
+        assertEquals("main", restarted.withKey(35));
+        // The key moves to the other config.
+        restarted.setKey("Legit", 35);
+        assertEquals("Legit", restarted.withKey(35));
+        assertEquals(0, restarted.getKey("main"));
+        assertNull(restarted.withKey(34));
+        assertTrue(restarted.delete("main"));
+        restarted.setKey("Legit", 0);
+        assertNull(restarted.withKey(35));
     }
 
     @Test

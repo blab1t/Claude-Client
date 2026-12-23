@@ -9,6 +9,7 @@ import dev.claudeclient.util.HumanAim;
 import dev.claudeclient.util.Input;
 import dev.claudeclient.util.Look;
 import dev.claudeclient.util.Players;
+import dev.claudeclient.util.SilentAim;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
@@ -29,9 +30,9 @@ public final class AimAssist extends Module {
     private final NumberSetting speed = add(new NumberSetting("Speed", 5, 1, 10, 0.5),
             "How quick each movement is.");
     private final NumberSetting strength = add(new NumberSetting("Strength %", 50, 10, 100, 5),
-            "How much of the way each movement covers. The rest is up to you.");
+            "How much of the way each movement covers. The rest is up to you. Silent always goes all the way.");
     private final NumberSetting vertical = add(new NumberSetting("Up and down %", 40, 0, 100, 5),
-            "How much it helps up and down, compared to sideways.");
+            "How much it helps up and down, compared to sideways. Silent always helps fully.");
     private final NumberSetting reaction = add(new NumberSetting("Reaction (ms)", 130, 0, 500, 10),
             "How long it takes to notice a new enemy or a mistake.");
     private final NumberSetting overaim = add(new NumberSetting("Overaim %", 20, 0, 100, 5),
@@ -43,7 +44,7 @@ public final class AimAssist extends Module {
     private final BooleanSetting wander = add(new BooleanSetting("Moving aim point", true),
             "Drifts around on the body instead of always aiming at the same spot.");
     private final BooleanSetting onTarget = add(new BooleanSetting("Help on target", false),
-            "Keeps helping while your crosshair is already on the enemy.");
+            "Keeps helping while your crosshair is already on the enemy. Silent always does.");
     private final BooleanSetting attacking = add(new BooleanSetting("Only attacking", true),
             "Only helps while you hold or click attack.");
     private final BooleanSetting moving = add(new BooleanSetting("Only moving mouse", false),
@@ -55,15 +56,14 @@ public final class AimAssist extends Module {
     private final BooleanSetting mobs = add(new BooleanSetting("Also mobs", true),
             "Helps with zombies and other mobs too, not only with players.");
     private final BooleanSetting silent = add(new BooleanSetting("Silent", false),
-            "Only the server sees the aim move, and your hits go there. Your own screen stays still.");
+            "Only the server sees the aim move, and your hits go there. Meanwhile your own mouse only moves your screen.");
 
     private final Random random = new Random();
     private final HumanAim aim = new HumanAim(random);
     private EntityLivingBase target;
     /** Parts of a mouse count that could not be turned yet. */
     private double owedYaw, owedPitch;
-    /** How far the server's view is away from the real one while silent. */
-    private double silentYaw, silentPitch;
+    private final SilentAim server = new SilentAim(aim);
     /** Where on the body to aim, mostly between -1 and 1. */
     private double driftSide, driftUp;
     /** Milliseconds of the last frame, attack, own mouse movement, and moment without mining. */
@@ -95,22 +95,16 @@ public final class AimAssist extends Module {
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START || mc.theWorld == null || mc.thePlayer == null) return;
         if (!silent.get()) {
-            silentYaw = silentPitch = 0;
+            server.reset();
             return;
         }
-        double now = now(), yaw = mc.thePlayer.rotationYaw, pitch = mc.thePlayer.rotationPitch;
-        if (!aimFrom(now, yaw + silentYaw, pitch + silentPitch, 1)) {
-            if (Math.hypot(silentYaw, silentPitch) < 0.5) {
-                silentYaw = silentPitch = 0;
-                return;
-            }
-            // Nobody left to aim at: back to the real view with the same kind of movement.
-            aim.strength = 1;
-            aim.move(now, yaw + silentYaw, pitch + silentPitch, yaw, pitch, false);
-        }
-        silentYaw += aim.yaw;
-        silentPitch += aim.pitch * vertical.get() / 100;
-        Look.turnSilently(Look.snap(silentYaw), Look.snap(silentPitch));
+        double now = now();
+        server.look(mc.thePlayer.rotationYaw, mc.thePlayer.rotationPitch);
+        if (aimFrom(now, server.yaw(), server.pitch(), 1)) server.turn();
+        // Blocks have to land where the own screen points.
+        else if (Input.isHeld(mc.gameSettings.keyBindUseItem)) server.reset();
+        else server.giveBack(now);
+        Look.turnSilently(Look.snap(server.offYaw()), Look.snap(server.offPitch()));
         mc.entityRenderer.getMouseOver(1);
     }
 
@@ -132,12 +126,12 @@ public final class AimAssist extends Module {
         to[0] += driftSide * halfWidth * 0.5;
 
         aim.speed = speed.get();
-        aim.strength = strength.get() / 100;
+        aim.strength = silent.get() ? 1 : strength.get() / 100;
         aim.reaction = reaction.get();
         aim.overaimChance = overaim.get() / 100;
         aim.overaimBy = overaimBy.get() / 100;
         aim.shake = shake.get() / 100;
-        boolean resting = !onTarget.get() && Look.meets(box, eyes, yaw, pitch, range.get() + 1);
+        boolean resting = !silent.get() && !onTarget.get() && Look.meets(box, eyes, yaw, pitch, range.get() + 1);
         aim.move(now, yaw, pitch, to[0], to[1], resting);
         if (!silent.get()) watchPull(now, MathHelper.wrapAngleTo180_double(to[0] - yaw), to[1] - pitch);
         return true;
@@ -172,6 +166,7 @@ public final class AimAssist extends Module {
 
     private boolean mayHelp(double now) {
         if (mc.currentScreen != null || now < pausedUntil) return false;
+        if (silent.get() && Input.isHeld(mc.gameSettings.keyBindUseItem) && !Players.holdsWeapon()) return false;
         if (weaponOnly.get() && !Players.holdsWeapon()) return false;
         if (attacking.get() && now - lastAttack > 400) return false;
         if (moving.get() && now - lastMove > 150) return false;
@@ -202,6 +197,7 @@ public final class AimAssist extends Module {
     @Override
     protected void onDisable() {
         target = null;
-        owedYaw = owedPitch = silentYaw = silentPitch = 0;
+        owedYaw = owedPitch = 0;
+        server.reset();
     }
 }

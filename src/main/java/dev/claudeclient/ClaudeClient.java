@@ -2,13 +2,16 @@ package dev.claudeclient;
 
 import dev.claudeclient.config.ConfigManager;
 import dev.claudeclient.gui.ClickGui;
+import dev.claudeclient.gui.Toast;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.module.ModuleManager;
+import dev.claudeclient.update.Updater;
 import dev.claudeclient.util.Look;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -30,13 +33,16 @@ public final class ClaudeClient {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        File folder = new File(Minecraft.getMinecraft().mcDataDir, "claudeclient");
         modules = new ModuleManager();
-        configs = new ConfigManager(new File(Minecraft.getMinecraft().mcDataDir, "claudeclient"), modules.all());
+        configs = new ConfigManager(folder, modules.all());
         configs.loadLast();
         clickGui = new ClickGui(modules, configs);
         ClientRegistry.registerKeyBinding(openGui);
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new Look());
+        MinecraftForge.EVENT_BUS.register(new Toast());
+        Updater.start(Loader.instance().activeModContainer(), folder.toPath().resolve("update"));
     }
 
     @SubscribeEvent
@@ -60,5 +66,7 @@ public final class ClaudeClient {
             }
         }
         if (toggled) configs.save();
+        String config = configs.withKey(key);
+        if (config != null && configs.switchTo(config)) Toast.show("Config " + config);
     }
 }

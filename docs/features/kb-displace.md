@@ -10,8 +10,15 @@
   The Sprint module did nothing while the sprint key had no button, so there was no sprint hit to steer. Hold keys
   with `Input.hold`, because the game's `KeyBinding.setKeyBindState` ignores keys nobody bound.
   Test every cheat on a zombie too, that is the first thing it gets tried on.
-  Done: mobs count, turns up to "Flick angle" instead of only as far as the hitbox, and "Show flick" moves the
-  own screen along.
+  Done: mobs count, and it turns further than the hitbox.
+- 2026-12-23: Has to aim exactly where the target should fly. In a fight on a straight bridge that is about 90° to
+  the side.
+  Mistake to avoid: it took the smallest turn that crossed void at all, 45° at most, without working out where the
+  target lands.
+  Done: `Knockback` works out where the hit lands for every angle and takes the one deepest in the void. On a straight
+  bridge that is exactly 90° to the closer side. "Max turn" (up to 180) replaces "Flick angle".
+- 2026-12-23: Wants it silent, like AimAssist.
+  Done: "Silent", on by default, replaces "Show flick". The own camera and hand stay still.
 
 ## Requirements
 - Void mode: find the angle the void is at and aim the knockback there.
@@ -23,4 +30,8 @@
   A click is therefore held back for one tick: that tick sends the turn, the next one hits, already looking back.
 - Only a sprint hit (or the Knockback enchantment) can be steered, and a hit ends the sprint on the server without
   telling the client. That is what "W-tap after hits" is for. Without it only the first hit of a sprint works.
-- The turned yaw is used for movement too, so sent movement and sent rotation agree (`Look`).
+- The turned yaw is used for movement too, so sent movement and sent rotation agree (`Look`). Other keys get pressed
+  to keep the own direction, and the next tick makes up for what is still off.
+- A hit pushes 0.4 away from the attacker, plus 0.5 along the yaw for a sprint and for every level of Knockback. The
+  flight is about 4.9 times that in blocks. From the middle of a bridge 1 to 3 wide, one sprint hit is enough. At 5 wide
+  it ends right at the edge.

@@ -17,6 +17,12 @@
   Done: Colors panel with ready-made schemes and a color picker. Read colors from `Theme`, never hard-code them.
 - 2026-12-23: The UX of the configs (the user calls them profiles) had to be reworked.
   Done: they work like module rows. Click loads, right-click or the dots offer rename, duplicate and delete.
+- 2026-12-23: Right-clicking a setting must show and hide its text too.
+  Done, without changing the setting. That is why a list setting no longer goes back one option on a right-click.
+- 2026-12-23: Wants to walk while the menu is open, as an option.
+  Done: "Walk in this menu" in the Client panel. Keys go to the menu while typing a name or picking a key.
+- 2026-12-23: Configs need hotkeys.
+  Done: "Key" below each config's actions. Loading one that way shows its name at the top of the screen.
 
 ## Requirements
 - Built first, before the cheats.

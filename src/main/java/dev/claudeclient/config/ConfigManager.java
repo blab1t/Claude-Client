@@ -20,10 +20,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Named configs in {@code configs/<name>.json}, each holding every module's state, settings and key.
- * {@code client.json} remembers the selected config, the GUI layout and the colors.
+ * {@code client.json} remembers the selected config, the keys that load configs, and what the GUI keeps there.
  */
 public final class ConfigManager {
     public static final String NAME_PATTERN = "[A-Za-z0-9_-]{1,24}";
@@ -31,7 +32,7 @@ public final class ConfigManager {
     private static final Logger LOG = LogManager.getLogger("ClaudeClient");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    /** State shared by all configs. The GUI keeps its panel layout and colors in here. */
+    /** State shared by all configs. The GUI keeps its panel layout, colors and the client's own settings in here. */
     public JsonObject state = new JsonObject();
 
     private final Path configDir;
@@ -128,9 +129,35 @@ public final class ConfigManager {
         boolean taken = list().contains(to) || Files.exists(file(to)) && !from.equalsIgnoreCase(to);
         // Files.move would ignore a change of case.
         if (!to.matches(NAME_PATTERN) || taken || !file(from).toFile().renameTo(file(to).toFile())) return false;
-        if (!from.equalsIgnoreCase(current)) return true;
-        current = to;
+        int key = getKey(from);
+        setKey(from, 0);
+        setKey(to, key);
+        if (from.equalsIgnoreCase(current)) current = to;
         return saveState();
+    }
+
+    /** The key that loads a config in the game, 0 when there is none. */
+    public int getKey(String name) {
+        JsonElement key = object(state.get("keys")).get(name);
+        return key != null && key.isJsonPrimitive() && key.getAsJsonPrimitive().isNumber() ? key.getAsInt() : 0;
+    }
+
+    /** A key loads one config, so another one with the same key loses it. */
+    public void setKey(String name, int key) {
+        String other = key == 0 ? null : withKey(key);
+        JsonObject keys = object(state.get("keys"));
+        if (other != null) keys.remove(other);
+        keys.remove(name);
+        if (key != 0) keys.addProperty(name, key);
+        state.add("keys", keys);
+    }
+
+    /** The config that a key loads, or null. */
+    public String withKey(int key) {
+        for (Map.Entry<String, JsonElement> entry : object(state.get("keys")).entrySet()) {
+            if (getKey(entry.getKey()) == key) return entry.getKey();
+        }
+        return null;
     }
 
     /** How many modules are switched on in a config. */
@@ -152,6 +179,7 @@ public final class ConfigManager {
     /** Deletes a config. The selected one cannot be deleted. */
     public boolean delete(String name) {
         if (!name.matches(NAME_PATTERN) || name.equalsIgnoreCase(current)) return false;
+        setKey(name, 0);
         try {
             return Files.deleteIfExists(file(name));
         } catch (IOException e) {

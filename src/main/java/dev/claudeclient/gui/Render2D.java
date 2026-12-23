@@ -94,6 +94,11 @@ public final class Render2D {
         return Minecraft.getMinecraft().displayHeight / scale;
     }
 
+    /** Rounds a length to whole pixels, for things that have to fit together without a seam. */
+    public float pixels(float length) {
+        return Math.round(length * scale) / scale;
+    }
+
     public void rect(float x, float y, float width, float height, float radius, int argb) {
         shape(x, y, width, height, radius, 0.7f, argb, argb, argb);
     }
@@ -209,7 +214,7 @@ public final class Render2D {
     }
 
     /** Limits drawing to an area, inside any area already set. Pair with {@link #unclip}. */
-    void clip(float x, float y, float width, float height) {
+    public void clip(float x, float y, float width, float height) {
         int left = Math.round(x * scale), top = Math.round(y * scale);
         int right = Math.round((x + width) * scale), bottom = Math.round((y + height) * scale);
         if (!clips.isEmpty()) {
@@ -223,7 +228,7 @@ public final class Render2D {
         applyClip();
     }
 
-    void unclip() {
+    public void unclip() {
         clips.pop();
         applyClip();
     }

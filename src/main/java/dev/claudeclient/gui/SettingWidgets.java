@@ -1,6 +1,5 @@
 package dev.claudeclient.gui;
 
-import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.ColorSetting;
 import dev.claudeclient.setting.ModeSetting;
@@ -9,6 +8,8 @@ import dev.claudeclient.setting.Setting;
 import org.lwjgl.input.Keyboard;
 
 import java.util.List;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /** Controls shown in an expanded module. A new setting type needs a class here and a case in {@link #of}. */
 final class SettingWidgets {
@@ -170,28 +171,28 @@ final class SettingWidgets {
             ui.text(ui.small, setting.get(), x + width - w + 8, middle(), contains(mouseX, mouseY) ? Theme.ON_ACCENT : Theme.TEXT);
         }
 
-        /** Left for the next option, right for the previous one. */
         @Override
         Widget click(float mouseX, float mouseY, int button) {
-            if (button <= 1) setting.cycle(button == 0 ? 1 : -1);
+            if (button == 0) setting.next();
             return null;
         }
     }
 
     static final class Bind extends Line {
-        private final Module module;
+        private final IntSupplier key;
+        private final IntConsumer change;
         private boolean listening;
 
-        Bind(Module module) {
+        Bind(IntSupplier key, IntConsumer change) {
             super("Key");
-            this.module = module;
+            this.key = key;
+            this.change = change;
         }
 
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
             drawLabel(ui, 28);
-            String key = module.getKey() == 0 ? "None" : Keyboard.getKeyName(module.getKey());
-            String text = listening ? "Press key, Esc clears" : key;
+            String text = listening ? "Press key, Esc clears" : key.getAsInt() == 0 ? "None" : Keyboard.getKeyName(key.getAsInt());
             float w = ui.width(ui.small, text) + 16;
             ui.rect(x + width - w, middle() - 9, w, 18, 6, Theme.CONTROL);
             ui.text(ui.small, text, x + width - w + 8, middle(), listening ? Theme.ACCENT : Theme.TEXT);
@@ -210,7 +211,7 @@ final class SettingWidgets {
 
         @Override
         boolean key(char typed, int code) {
-            module.setKey(code == Keyboard.KEY_ESCAPE ? 0 : code);
+            change.accept(code == Keyboard.KEY_ESCAPE ? 0 : code);
             return false;
         }
 

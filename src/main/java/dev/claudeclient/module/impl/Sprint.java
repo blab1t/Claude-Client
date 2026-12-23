@@ -13,7 +13,7 @@ public final class Sprint extends Module {
 
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && mc.currentScreen == null) Input.hold(mc.gameSettings.keyBindSprint, true);
+        if (event.phase == TickEvent.Phase.START) Input.hold(mc.gameSettings.keyBindSprint, true);
     }
 
     @Override

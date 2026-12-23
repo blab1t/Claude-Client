@@ -7,17 +7,32 @@ import dev.claudeclient.config.ConfigManager;
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.module.ModuleManager;
+import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.Setting;
+import dev.claudeclient.update.Updater;
+import dev.claudeclient.util.Input;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.client.settings.KeyBinding;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
-/** One draggable panel per category, plus one for the configs and one for the colors. */
+/** One draggable panel per category, plus one each for the configs, the colors and the client itself. */
 public final class ClickGui extends GuiScreen {
     private static final float GAP = Panel.GAP, WHEEL_STEP = 34;
+    private static final BooleanSetting walk = new BooleanSetting("Walk in this menu", true);
+    /** Settings that are the same for all configs. */
+    private static final List<Setting<?>> CLIENT = Arrays.asList(walk, Updater.enabled);
+
+    static {
+        walk.setDescription("Your keys for walking, jumping and sneaking keep working while this menu is open.");
+    }
 
     private final ConfigManager configs;
     private final ConfigWidgets configWidgets;
@@ -42,7 +57,12 @@ public final class ClickGui extends GuiScreen {
         configWidgets = new ConfigWidgets(configs);
         panels.add(new Panel("Configs", configWidgets.widgets()));
         panels.add(new Panel("Colors", ColorPanel.widgets()));
+        List<Widget> client = new ArrayList<>();
+        for (Setting<?> setting : CLIENT) client.add(SettingWidgets.row(setting));
+        client.add(new Note(Updater::status));
+        panels.add(new Panel("Client", Collections.<Widget>singletonList(new Rows(client))));
         ConfigManager.apply("theme", Theme.SETTINGS, configs.state.get("theme"));
+        ConfigManager.apply("client", CLIENT, configs.state.get("client"));
     }
 
     @Override
@@ -100,6 +120,7 @@ public final class ClickGui extends GuiScreen {
         moving = null;
         held = null;
         focus(null);
+        passKeys(walk.get());
         JsonObject layout = new JsonObject();
         for (Panel panel : panels) {
             JsonObject json = new JsonObject();
@@ -110,7 +131,21 @@ public final class ClickGui extends GuiScreen {
         }
         configs.state.add("layout", layout);
         configs.state.add("theme", ConfigManager.toJson(Theme.SETTINGS));
+        configs.state.add("client", ConfigManager.toJson(CLIENT));
         configs.save();
+    }
+
+    @Override
+    public void updateScreen() {
+        passKeys(walk.get() && focused == null);
+    }
+
+    /** The game only gets keys while no screen is open, so this one passes on those that move the player. */
+    private void passKeys(boolean allowed) {
+        GameSettings keys = mc.gameSettings;
+        for (KeyBinding key : new KeyBinding[]{keys.keyBindForward, keys.keyBindBack, keys.keyBindLeft, keys.keyBindRight, keys.keyBindJump, keys.keyBindSneak}) {
+            Input.hold(key, allowed && Input.isHeld(key));
+        }
     }
 
     @Override

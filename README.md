@@ -15,6 +15,13 @@ Run Gradle with Java 11 to 17; the game itself needs a Java 8 JDK installed.
 `premium/` is a separate private repo cloned into this folder. It is git-ignored here; never commit or mention
 its contents in the public repo. Add `-Ppublic` to build or run without it.
 
+## Updates
+
+When the game starts, the client asks `client.blabit.dev` for a newer version. It downloads it in the background and
+puts it in the place of the old jar when the game closes. Only versions signed with the release key get installed.
+To turn this off, use "Auto update" in the Client panel of the menu. It needs Java 8u141 or newer; the client itself
+also runs on older ones, without updates.
+
 ## Add a module
 
 1. Extend `Module` in a public class. Add settings with `add(setting, "text")`; the GUI shows the text when the
@@ -27,9 +34,10 @@ its contents in the public repo. Add `-Ppublic` to build or run without it.
 The GUI, configs, key binds and whitelist then work without extra code. Never check the whitelist or register
 on the event bus yourself; `Module` does both.
 
-Helpers: `Players` picks targets, `Look` turns the view (really or silently), `Ballistics` predicts projectiles,
-`Draw3D` draws in the world and `Render2D.OVERLAY` on the screen. `Input.hold` holds a key, even one without a button.
-Take colors from `Theme`.
+Helpers: `Players` picks targets, `Look` turns the view (really or silently), `SilentAim` keeps a view for the server
+that the own mouse does not move, `Ballistics` predicts projectiles and `Knockback` where a hit sends someone,
+`Draw3D` draws in the world and `Render2D.OVERLAY` on the screen, `Toast.show` shows a short message. `Input.hold`
+holds a key, even one without a button. Take colors from `Theme`.
 
 ## Working on this together (people and AIs)
 
