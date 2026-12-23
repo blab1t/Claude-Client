@@ -94,6 +94,12 @@ public abstract class Clicker extends Module {
         }
     }
 
+    /** Clicks in this tick. While it clicks anyway, that is its next click, only earlier. */
+    protected final void clickNow() {
+        KeyBinding.onTick(button().getKeyCode());
+        if (clicking) nextClick = System.nanoTime() / 1e6 + nextDelay(exhaustion.get() ? stamina.get() : 0);
+    }
+
     private double nextDelay(double tiresAfter) {
         ClickPattern.Style style = ClickPattern.Style.valueOf(technique.get().toUpperCase(Locale.ROOT));
         double delay = pattern.next(style, cps.get() * pace(), randomness.get() / 100, tiresAfter);

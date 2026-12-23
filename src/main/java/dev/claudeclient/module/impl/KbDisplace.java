@@ -208,7 +208,7 @@ public final class KbDisplace extends Module {
     /** The turn for the next hit in degrees, 0 when there is nothing to steer. */
     private double planTurn() {
         // A sprint jump goes where the server's view points, so a turn in that tick would throw the player off to the side.
-        if (untilNext > 0 || knockbackLevel() == 0 || Look.jumpsNow()) return 0;
+        if (untilNext > 0 || knockbackLevel() == 0 || Look.jumpsNow() || Velocity.needsHit()) return 0;
         EntityLivingBase target = targetAhead();
         // Hits only count again once the target has stopped flashing; with a high ping, a bit earlier on this side.
         if (target == null || target.hurtTime > 1 + pingTicks()) return 0;

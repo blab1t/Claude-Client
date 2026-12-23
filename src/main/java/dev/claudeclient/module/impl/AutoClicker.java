@@ -32,6 +32,8 @@ public final class AutoClicker extends Clicker {
     private final BooleanSetting breakBlocks = add(new BooleanSetting("Mine blocks normally", true),
             "Keeps the button down on blocks, so you can still break them. In the middle of a fight only on beds.");
 
+    private static AutoClicker instance;
+
     private float lastYaw, lastPitch;
     /** The entity id of the last one hit, and when, in milliseconds. */
     private int fought;
@@ -39,6 +41,12 @@ public final class AutoClicker extends Clicker {
 
     public AutoClicker() {
         super("AutoClicker", Category.COMBAT, "Hold attack to click like a real hand would.", 9, 20);
+        instance = this;
+    }
+
+    /** Hits in this tick, for other modules. The speed of the clicks stays the same. */
+    static void hitNow() {
+        instance.clickNow();
     }
 
     @Override

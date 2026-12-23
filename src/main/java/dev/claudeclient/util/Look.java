@@ -168,9 +168,28 @@ public final class Look {
 
     /** Whether the player jumps in this tick. A sprint jump goes where the server's view points, whatever the keys. */
     public static boolean jumpsNow() {
-        if (!mc.thePlayer.onGround || !mc.gameSettings.keyBindJump.isKeyDown()) return false;
-        int wait = ReflectionHelper.getPrivateValue(EntityLivingBase.class, mc.thePlayer, "jumpTicks", "field_70773_bE");
+        return mc.gameSettings.keyBindJump.isKeyDown() && canJump();
+    }
+
+    /** Whether the player would jump in this tick with the key pressed. */
+    public static boolean canJump() {
+        EntityPlayerSP player = mc.thePlayer;
+        if (!player.onGround || player.isInWater() || player.isInLava() || player.isRiding()) return false;
+        int wait = ReflectionHelper.getPrivateValue(EntityLivingBase.class, player, "jumpTicks", "field_70773_bE");
         return wait <= 1;
+    }
+
+    /**
+     * Where the pressed keys lead, as x and z. Unlike the motion, this is also right while standing at an edge.
+     * Silent turns do not change it, because {@link #steer} keeps the own way.
+     */
+    public static double[] walkingDirection() {
+        KeyBinding[] keys = directions();
+        int ahead = (keys[0].isKeyDown() ? 1 : 0) - (keys[1].isKeyDown() ? 1 : 0);
+        int left = (keys[2].isKeyDown() ? 1 : 0) - (keys[3].isKeyDown() ? 1 : 0);
+        double yaw = Math.toRadians(realYaw()), sin = Math.sin(yaw), cos = Math.cos(yaw);
+        double length = Math.max(1, Math.sqrt(ahead * ahead + left * left));
+        return new double[]{(left * cos - ahead * sin) / length, (ahead * cos + left * sin) / length};
     }
 
     /** Whether there is nothing to stand on next to this way. */

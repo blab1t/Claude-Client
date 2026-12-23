@@ -5,7 +5,7 @@ import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.util.Input;
-import net.minecraft.client.settings.GameSettings;
+import dev.claudeclient.util.Look;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.util.AxisAlignedBB;
@@ -80,7 +80,7 @@ public final class BridgeAssist extends Module {
     }
 
     private boolean needsSneak() {
-        double[] way = walkingDirection();
+        double[] way = Look.walkingDirection();
         // How far vanilla moves in this tick without sneaking: what friction left of the motion, plus one push.
         double push = mc.thePlayer.getAIMoveSpeed();
         double stepX = mc.thePlayer.motionX + way[0] * push, stepZ = mc.thePlayer.motionZ + way[1] * push;
@@ -99,18 +99,8 @@ public final class BridgeAssist extends Module {
     /** A moment after leaving the ground, and only with an edge close enough to land on. */
     private boolean sneaksInAir() {
         if (inAir++ == 0) airDelay = random.nextInt(5);
-        double[] way = walkingDirection();
+        double[] way = Look.walkingDirection();
         return sneaking || inAir > airDelay && isOpen(3, 0, way[0], way[1]);
-    }
-
-    /** Where the pressed keys lead, as x and z. Unlike the motion, this is also right while standing at an edge. */
-    private static double[] walkingDirection() {
-        GameSettings keys = mc.gameSettings;
-        int ahead = (keys.keyBindForward.isKeyDown() ? 1 : 0) - (keys.keyBindBack.isKeyDown() ? 1 : 0);
-        int left = (keys.keyBindLeft.isKeyDown() ? 1 : 0) - (keys.keyBindRight.isKeyDown() ? 1 : 0);
-        double yaw = Math.toRadians(mc.thePlayer.rotationYaw), sin = Math.sin(yaw), cos = Math.cos(yaw);
-        double length = Math.max(1, Math.sqrt(ahead * ahead + left * left));
-        return new double[]{(left * cos - ahead * sin) / length, (ahead * cos + left * sin) / length};
     }
 
     /** Whether nothing would be under the feet after moving that far. The margin makes the feet smaller. */

@@ -11,12 +11,14 @@ import dev.claudeclient.module.impl.FastPlace;
 import dev.claudeclient.module.impl.Fullbright;
 import dev.claudeclient.module.impl.Hud;
 import dev.claudeclient.module.impl.ItemEsp;
+import dev.claudeclient.module.impl.KbDelay;
 import dev.claudeclient.module.impl.KbDisplace;
 import dev.claudeclient.module.impl.NoJumpDelay;
 import dev.claudeclient.module.impl.PlayerEsp;
 import dev.claudeclient.module.impl.ProjectileWarning;
 import dev.claudeclient.module.impl.Sprint;
 import dev.claudeclient.module.impl.Trajectories;
+import dev.claudeclient.module.impl.Velocity;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -42,12 +44,14 @@ public final class ModuleManager {
         register(new Fullbright());
         register(new Hud());
         register(new ItemEsp());
+        register(new KbDelay());
         register(new KbDisplace());
         register(new NoJumpDelay());
         register(new PlayerEsp());
         register(new ProjectileWarning());
         register(new Sprint());
         register(new Trajectories());
+        register(new Velocity());
         for (Module module : ServiceLoader.load(Module.class, Module.class.getClassLoader())) register(module);
     }
 

@@ -18,4 +18,10 @@ public final class Input {
     public static void hold(KeyBinding binding, boolean down) {
         ReflectionHelper.setPrivateValue(KeyBinding.class, binding, down, "pressed", "field_74513_e");
     }
+
+    /** Whether a click on this key is already waiting for the current tick. */
+    public static boolean isQueued(KeyBinding binding) {
+        int clicks = ReflectionHelper.getPrivateValue(KeyBinding.class, binding, "pressTime", "field_151474_i");
+        return clicks > 0;
+    }
 }

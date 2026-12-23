@@ -45,6 +45,35 @@ public final class Knockback {
         }
     }
 
+    /** Whether this looks like a hit. Falls and fire throw nobody up, launch pads and explosions throw higher. */
+    public static boolean isHit(double speed, double up) {
+        return speed > 0.1 && up > 0 && up < 0.6;
+    }
+
+    /**
+     * How far a hit throws someone who stands on the ground. Copies vanilla's movement.
+     *
+     * @param speed  blocks per tick away from the attacker
+     * @param up     blocks per tick upwards
+     * @param ground what the pressed keys add to that speed in a tick on the ground, negative when they lead back
+     * @param air    the same in the air
+     * @return blocks away from the start at the furthest point
+     */
+    public static double thrownBack(double speed, double up, double ground, double air) {
+        double way = 0, furthest = 0, height = 0;
+        boolean onGround = true;
+        for (int tick = 0; tick < 25; tick++) {
+            speed += onGround ? ground : air;
+            way += speed;
+            furthest = Math.max(furthest, way);
+            speed *= onGround ? 0.546 : 0.91;
+            height = Math.max(0, height + up);
+            onGround = height == 0;
+            up = onGround ? 0 : (up - 0.08) * 0.98;
+        }
+        return furthest;
+    }
+
     /** Blocks from the target to the closest fall. */
     public double distanceToVoid() {
         return Math.max(0, -depth(x, z));

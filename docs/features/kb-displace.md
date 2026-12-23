@@ -41,3 +41,4 @@
 - A hit pushes 0.4 away from the attacker, plus 0.5 along the yaw for a sprint and for every level of Knockback. The
   flight is about 4.9 times that in blocks. From the middle of a bridge 1 to 3 wide, one sprint hit is enough. At 5 wide
   it ends right at the edge.
+- Velocity needs its hit in the very tick a knockback arrives, so that click is not held back.
