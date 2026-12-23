@@ -5,7 +5,8 @@ public enum Category {
     MOVEMENT("Movement"),
     PLAYER("Player"),
     RENDER("Render"),
-    MISC("Misc");
+    MISC("Misc"),
+    OTHER("Other");
 
     public final String title;
 

@@ -31,7 +31,7 @@ public final class Hud extends Module {
         FontRenderer font = mc.fontRendererObj;
         List<String> names = new ArrayList<>();
         for (Module module : ClaudeClient.modules.all()) {
-            if (module.isActive() && module != this) names.add(module.name);
+            if (module.isActive() && module != this && module.showInHud.get()) names.add(module.name);
         }
         names.sort((a, b) -> font.getStringWidth(b) - font.getStringWidth(a));
 

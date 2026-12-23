@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Draggable, collapsible window for one category or the configs. */
 final class Panel {
-    static final float WIDTH = 180, HEADER = 34;
+    static final float WIDTH = 150, HEADER = 34;
     private static final float PADDING = 6, RADIUS = 11;
 
     final String title;

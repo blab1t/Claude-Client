@@ -1,6 +1,7 @@
 package dev.claudeclient.module;
 
 import dev.claudeclient.setting.Setting;
+import dev.claudeclient.setting.BooleanSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -22,6 +23,7 @@ public abstract class Module {
     public final Category category;
 
     private final List<Setting<?>> settings = new ArrayList<>();
+    public final BooleanSetting showInHud = add(new BooleanSetting("Show in HUD", true));
     private boolean enabled;
     private boolean active;
     private int key;

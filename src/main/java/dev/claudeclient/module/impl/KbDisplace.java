@@ -6,6 +6,7 @@ import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.util.Input;
+import dev.claudeclient.util.Players;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.AxisAlignedBB;
@@ -52,6 +53,7 @@ public final class KbDisplace extends Module {
         if (event.phase != TickEvent.Phase.START || event.player != mc.thePlayer || mc.currentScreen != null) return;
         if (mc.objectMouseOver == null || !(mc.objectMouseOver.entityHit instanceof EntityPlayer)) return;
         EntityPlayer target = (EntityPlayer) mc.objectMouseOver.entityHit;
+        if (!Players.isEnemy(target)) return;
         if (target.hurtTime > 1) {
             decided = false;
             return;

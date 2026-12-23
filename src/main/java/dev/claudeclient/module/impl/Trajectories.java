@@ -6,6 +6,7 @@ import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.ColorSetting;
 import dev.claudeclient.util.Ballistics;
 import dev.claudeclient.util.Draw3D;
+import dev.claudeclient.util.Players;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemFireball;
 import net.minecraft.util.AxisAlignedBB;
@@ -27,7 +28,7 @@ public final class Trajectories extends Module {
     public void onRender(RenderWorldLastEvent event) {
         Draw3D.begin();
         for (EntityPlayer player : mc.theWorld.playerEntities) {
-            if (player != mc.thePlayer && !others.get()) continue;
+            if (player != mc.thePlayer && (!others.get() || !Players.isEnemy(player))) continue;
             if (player.getHeldItem() != null && player.getHeldItem().getItem() instanceof ItemFireball && !fireballs.get()) continue;
             Ballistics.Shot shot = Ballistics.held(player, event.partialTicks);
             if (shot != null) draw(Ballistics.trace(mc.theWorld, shot, player, 0), event.partialTicks);

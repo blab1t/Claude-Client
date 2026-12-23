@@ -24,7 +24,6 @@ public final class PlayerEsp extends Module {
     private final BooleanSetting labels = add(new BooleanSetting("Name tags", true));
     private final BooleanSetting equipment = add(new BooleanSetting("Armor and held item", true));
     private final BooleanSetting teamColors = add(new BooleanSetting("Team colors", true));
-    private final BooleanSetting hideNpcs = add(new BooleanSetting("Hide NPCs", true));
     private final ColorSetting color = add(new ColorSetting("Color", 0x4D8DFF));
     private final ColorSetting invisibleColor = add(new ColorSetting("Invisible color", 0xFF6BC1));
 
@@ -40,8 +39,7 @@ public final class PlayerEsp extends Module {
         gear.clear();
         Draw3D.begin();
         for (EntityPlayer player : mc.theWorld.playerEntities) {
-            if (player == mc.thePlayer || player.isDead || !(player.isInvisible() ? invisible : visible).get()) continue;
-            if (hideNpcs.get() && Players.isNpc(player)) continue;
+            if (!Players.isValidPlayer(player) || !(player.isInvisible() ? invisible : visible).get()) continue;
 
             int rgb = player.isInvisible() ? invisibleColor.get() : teamColors.get() ? Players.teamColor(player, color.get()) : color.get();
             AxisAlignedBB box = Draw3D.box(player, event.partialTicks).expand(0.05, 0.05, 0.05);

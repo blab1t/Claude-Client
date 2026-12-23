@@ -1,6 +1,7 @@
 package dev.claudeclient.module;
 
 import dev.claudeclient.module.impl.AutoClicker;
+import dev.claudeclient.module.impl.AntiBot;
 import dev.claudeclient.module.impl.BedAlarm;
 import dev.claudeclient.module.impl.BedEsp;
 import dev.claudeclient.module.impl.BridgeAssist;
@@ -9,6 +10,7 @@ import dev.claudeclient.module.impl.Fullbright;
 import dev.claudeclient.module.impl.Hud;
 import dev.claudeclient.module.impl.ItemEsp;
 import dev.claudeclient.module.impl.KbDisplace;
+import dev.claudeclient.module.impl.NoJumpDelay;
 import dev.claudeclient.module.impl.PlayerEsp;
 import dev.claudeclient.module.impl.ProjectileWarning;
 import dev.claudeclient.module.impl.Sprint;
@@ -28,6 +30,7 @@ public final class ModuleManager {
     public ModuleManager() {
         // Public modules. Premium ones are listed in premium/src/main/resources/META-INF/services.
         register(new AutoClicker());
+        register(new AntiBot());
         register(new BedAlarm());
         register(new BedEsp());
         register(new BridgeAssist());
@@ -36,6 +39,7 @@ public final class ModuleManager {
         register(new Hud());
         register(new ItemEsp());
         register(new KbDisplace());
+        register(new NoJumpDelay());
         register(new PlayerEsp());
         register(new ProjectileWarning());
         register(new Sprint());

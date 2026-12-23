@@ -13,6 +13,7 @@ final class SettingWidgets {
     private SettingWidgets() {}
 
     static Widget of(Setting<?> setting) {
+        if ("Show in HUD".equals(setting.name) && setting instanceof BooleanSetting) return new Eye((BooleanSetting) setting);
         if (setting instanceof BooleanSetting) return new Toggle((BooleanSetting) setting);
         if (setting instanceof NumberSetting) return new Slider((NumberSetting) setting);
         if (setting instanceof ModeSetting) return new Choice((ModeSetting) setting);
@@ -56,6 +57,34 @@ final class SettingWidgets {
             super.draw(ui, mouseX, mouseY);
             on = ui.approach(on, setting.get() ? 1 : 0);
             drawSwitch(ui, x + width, middle(), on);
+        }
+
+        @Override
+        Widget click(float mouseX, float mouseY, int button) {
+            if (button == 0) setting.set(!setting.get());
+            return null;
+        }
+    }
+
+    /** Compact eye control for hiding one module from the on-screen module list. */
+    private static final class Eye extends Line {
+        private final BooleanSetting setting;
+        private float on;
+
+        Eye(BooleanSetting setting) {
+            super(setting.name);
+            this.setting = setting;
+        }
+
+        @Override
+        void draw(Render2D ui, float mouseX, float mouseY) {
+            super.draw(ui, mouseX, mouseY);
+            on = ui.approach(on, setting.get() ? 1 : 0);
+            float cx = x + width - 12, cy = middle();
+            int tone = Theme.mix(Theme.CONTROL, Theme.ACCENT, on);
+            ui.rect(cx - 10, cy - 6, 20, 12, 6, tone);
+            ui.rect(cx - 3, cy - 3, 6, 6, 3, Theme.mix(Theme.MUTED, Theme.TEXT, on));
+            ui.rect(cx - 1, cy - 1, 2, 2, 1, Theme.mix(Theme.CONTROL, Theme.WINDOW, on));
         }
 
         @Override

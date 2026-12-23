@@ -5,6 +5,7 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Team;
+import dev.claudeclient.module.impl.AntiBot;
 
 public final class Players {
     private static final Minecraft mc = Minecraft.getMinecraft();
@@ -13,12 +14,18 @@ public final class Players {
 
     /** NPCs are usually missing from the tab list. */
     public static boolean isNpc(EntityPlayer player) {
-        return mc.getNetHandler().getPlayerInfo(player.getUniqueID()) == null;
+        return mc.getNetHandler() == null || mc.getNetHandler().getPlayerInfo(player.getUniqueID()) == null;
     }
 
-    /** A real, living player who is not on our team. */
+    /** A real, living player entity. NPCs such as shopkeepers are absent from the tab list. */
+    public static boolean isValidPlayer(EntityPlayer player) {
+        return player != null && player != mc.thePlayer && !player.isDead && !player.isSpectator()
+                && mc.thePlayer != null && !AntiBot.shouldIgnore(player);
+    }
+
+    /** A real, living player who is not on our team. Use this for combat targeting. */
     public static boolean isEnemy(EntityPlayer player) {
-        return player != mc.thePlayer && !player.isDead && !player.isSpectator() && !mc.thePlayer.isOnSameTeam(player) && !isNpc(player);
+        return isValidPlayer(player) && !mc.thePlayer.isOnSameTeam(player);
     }
 
     public static boolean isEnemyWithin(double blocks) {
