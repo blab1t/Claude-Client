@@ -2,6 +2,7 @@ package dev.claudeclient.util;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -10,6 +11,8 @@ import io.netty.channel.local.LocalAddress;
 import io.netty.channel.local.LocalChannel;
 import io.netty.channel.local.LocalEventLoopGroup;
 import io.netty.channel.local.LocalServerChannel;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.S19PacketEntityStatus;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -31,9 +34,11 @@ public class LagTest {
     private final EventLoopGroup threads = new LocalEventLoopGroup(1);
     private final List<String> got = Collections.synchronizedList(new ArrayList<>());
     private final List<Long> times = Collections.synchronizedList(new ArrayList<>());
+    private final List<Object> seen = Collections.synchronizedList(new ArrayList<>());
     private final Lag lag = new Lag() {
         @Override
         protected int millis(Object packet) {
+            seen.add(packet);
             return packet.equals("hit") ? HOLD : 0;
         }
     };
@@ -56,7 +61,7 @@ public class LagTest {
             @Override
             public void channelRead(ChannelHandlerContext context, Object packet) {
                 times.add(System.nanoTime() / 1_000_000);
-                got.add((String) packet);
+                got.add(packet instanceof S19PacketEntityStatus ? "status " + ((S19PacketEntityStatus) packet).getOpCode() : (String) packet);
             }
 
             @Override
@@ -72,8 +77,15 @@ public class LagTest {
         threads.shutdownGracefully(0, 1, java.util.concurrent.TimeUnit.SECONDS);
     }
 
-    private void send(String... words) throws Exception {
-        for (String word : words) server.writeAndFlush(word).sync();
+    private void send(Object... packets) throws Exception {
+        for (Object packet : packets) server.writeAndFlush(packet).sync();
+    }
+
+    /** What the server says about an entity. 2 is damage, 9 is a finished meal. */
+    private static S19PacketEntityStatus status(int code) throws Exception {
+        S19PacketEntityStatus packet = new S19PacketEntityStatus();
+        packet.readPacketData(new PacketBuffer(Unpooled.buffer().writeInt(1).writeByte(code)));
+        return packet;
     }
 
     @Test
@@ -106,6 +118,26 @@ public class LagTest {
         assertEquals(1, got.size());
         Thread.sleep(HOLD / 2);
         assertEquals(2, got.size());
+    }
+
+    @Test
+    public void onlyDamageIsShownAtOnce() throws Exception {
+        send(status(2), "hit", status(2), status(9));
+        Thread.sleep(HOLD / 2);
+        assertEquals("the game answers a finished meal by walking faster", Arrays.asList("status 2", "status 2"), got);
+        Thread.sleep(HOLD);
+        assertEquals(Arrays.asList("status 2", "status 2", "hit", "status 9"), got);
+    }
+
+    @Test
+    public void theNextHitIsNoticedWhileTheFirstOneWaits() throws Exception {
+        send("hit");
+        Thread.sleep(HOLD / 2);
+        send("hit");
+        Thread.sleep(HOLD * 3 / 4);
+        assertEquals(Arrays.asList("hit", "hit"), seen);
+        assertEquals("the second one does not make it longer", Arrays.asList("hit", "hit"), got);
+        assertFalse(lag.isHolding());
     }
 
     @Test
