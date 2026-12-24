@@ -5,7 +5,9 @@ import dev.claudeclient.module.impl.AntiBot;
 import dev.claudeclient.module.impl.AutoClicker;
 import dev.claudeclient.module.impl.BedAlarm;
 import dev.claudeclient.module.impl.BedEsp;
+import dev.claudeclient.module.impl.Blink;
 import dev.claudeclient.module.impl.BridgeAssist;
+import dev.claudeclient.module.impl.BluetoothBreak;
 import dev.claudeclient.module.impl.EnemyArrows;
 import dev.claudeclient.module.impl.FastPlace;
 import dev.claudeclient.module.impl.Fullbright;
@@ -17,7 +19,9 @@ import dev.claudeclient.module.impl.NoJumpDelay;
 import dev.claudeclient.module.impl.PlayerEsp;
 import dev.claudeclient.module.impl.ProjectileWarning;
 import dev.claudeclient.module.impl.Sprint;
+import dev.claudeclient.module.impl.Stasis;
 import dev.claudeclient.module.impl.Trajectories;
+import dev.claudeclient.module.impl.Timer;
 import dev.claudeclient.module.impl.Velocity;
 
 import java.util.Collection;
@@ -38,7 +42,9 @@ public final class ModuleManager {
         register(new AutoClicker());
         register(new BedAlarm());
         register(new BedEsp());
+        register(new Blink());
         register(new BridgeAssist());
+        register(new BluetoothBreak());
         register(new EnemyArrows());
         register(new FastPlace());
         register(new Fullbright());
@@ -50,7 +56,9 @@ public final class ModuleManager {
         register(new PlayerEsp());
         register(new ProjectileWarning());
         register(new Sprint());
+        register(new Stasis());
         register(new Trajectories());
+        register(new Timer());
         register(new Velocity());
         for (Module module : ServiceLoader.load(Module.class, Module.class.getClassLoader())) register(module);
     }
