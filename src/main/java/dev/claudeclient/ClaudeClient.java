@@ -7,6 +7,7 @@ import dev.claudeclient.module.Module;
 import dev.claudeclient.module.ModuleManager;
 import dev.claudeclient.update.Updater;
 import dev.claudeclient.util.Look;
+import dev.claudeclient.util.TimerAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.common.MinecraftForge;
@@ -27,12 +28,14 @@ public final class ClaudeClient {
 
     public static ModuleManager modules;
     public static ConfigManager configs;
+    private static int openGuiKeyCode = Keyboard.KEY_RSHIFT;
 
     private final KeyBinding openGui = new KeyBinding("Open ClickGUI", Keyboard.KEY_RSHIFT, NAME);
     private ClickGui clickGui;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        openGuiKeyCode = openGui.getKeyCode();
         File folder = new File(Minecraft.getMinecraft().mcDataDir, "claudeclient");
         modules = new ModuleManager();
         configs = new ConfigManager(folder, modules.all());
@@ -45,9 +48,21 @@ public final class ClaudeClient {
         Updater.start(Loader.instance().activeModContainer(), folder.toPath().resolve("update"));
     }
 
+    public static boolean isOpenGuiKeyDown() {
+        return openGuiKeyCode > 0 && Keyboard.isKeyDown(openGuiKeyCode);
+    }
+
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.START) modules.refresh(ServerWhitelist.isAllowed());
+    }
+
+    /** Keeps the custom GUI key responsive even when a Timer setting is below 1.0. */
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && isOpenGuiKeyDown()) {
+            TimerAccess.setSpeed(1.0f);
+        }
     }
 
     @SubscribeEvent

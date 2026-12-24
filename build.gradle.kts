@@ -48,7 +48,10 @@ tasks.jar {
     archiveClassifier.set("public-dev")
     destinationDirectory.set(layout.buildDirectory.dir("devlibs"))
 }
-tasks.named<RemapJarTask>("remapJar") { archiveClassifier.set("public") }
+tasks.named<RemapJarTask>("remapJar") {
+    archiveClassifier.set("public")
+    input.set(tasks.jar.flatMap { it.archiveFile })
+}
 
 if (hasPremium) {
     val main = sourceSets.main.get()
