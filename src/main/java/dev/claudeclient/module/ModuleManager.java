@@ -16,6 +16,7 @@ import dev.claudeclient.module.impl.ItemEsp;
 import dev.claudeclient.module.impl.KbDelay;
 import dev.claudeclient.module.impl.KbDisplace;
 import dev.claudeclient.module.impl.NoJumpDelay;
+import dev.claudeclient.module.impl.NoHurtCam;
 import dev.claudeclient.module.impl.PlayerEsp;
 import dev.claudeclient.module.impl.ProjectileWarning;
 import dev.claudeclient.module.impl.Sprint;
@@ -53,6 +54,7 @@ public final class ModuleManager {
         register(new KbDelay());
         register(new KbDisplace());
         register(new NoJumpDelay());
+        register(new NoHurtCam());
         register(new PlayerEsp());
         register(new ProjectileWarning());
         register(new Sprint());

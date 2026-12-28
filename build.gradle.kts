@@ -45,6 +45,10 @@ tasks.processResources {
 }
 
 tasks.jar {
+    manifest.attributes(
+        "FMLCorePlugin" to "dev.claudeclient.core.ClaudeClientCorePlugin",
+        "FMLCorePluginContainsFMLMod" to "true"
+    )
     archiveClassifier.set("public-dev")
     destinationDirectory.set(layout.buildDirectory.dir("devlibs"))
 }

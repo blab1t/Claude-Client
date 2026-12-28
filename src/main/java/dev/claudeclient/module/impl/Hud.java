@@ -28,6 +28,8 @@ public final class Hud extends Module {
             "How big the list is.");
     private final NumberSetting margin = add(new NumberSetting("Margin", 8, 0, 60, 1),
             "How far the list is from the edge of the screen.");
+    private final ModeSetting preset = add(new ModeSetting("Presets", "Default", "Default", "Grayscale"),
+            "Chooses the HUD color preset.");
 
     private final Render2D ui = new Render2D();
     /** How far each module has slid in, from 0 to 1. */
@@ -54,9 +56,10 @@ public final class Hud extends Module {
         // Letters reach into the next line, so all backgrounds come first.
         if (background.get()) drawBlock(rows);
         float y = top();
+        int row = 0;
         for (Module module : rows) {
             float in = shown.get(module);
-            drawName(module, y, in);
+            drawName(module, y, in, row++);
             y += ui.pixels(ROW) * in;
         }
         ui.end();
@@ -90,13 +93,22 @@ public final class Hud extends Module {
         }
     }
 
-    private void drawName(Module module, float y, float in) {
+    private int presetColor(int row) {
+        if (!preset.is("Grayscale")) return Theme.ACCENT;
+        double phase = System.currentTimeMillis() / 1.0E8 * 200000.0 + row * 0.55;
+        float blend = (float) ((Math.sin(phase) + 1.0) * 0.5);
+        return Theme.mix(0xFFF0F0F0, 0xFF6E6E6E, blend);
+    }
+
+    private void drawName(Module module, float y, float in, int row) {
         boolean right = side.is("Right");
         float x = left(module, in), height = ui.pixels(ROW);
-        ui.rect(right ? x + width(module) - BAR : x, y, BAR, height, 0, Theme.fade(Theme.ACCENT, in));
+        int color = presetColor(row);
+        int textColor = preset.is("Grayscale") ? color : Theme.TEXT;
+        ui.rect(right ? x + width(module) - BAR : x, y, BAR, height, 0, Theme.fade(color, in));
         // Letters sit a bit low in their line.
         float textX = right ? x + PADDING : x + PADDING + BAR, middle = y + height / 2 - 0.8f;
-        if (background.get()) ui.text(ui.regular, module.name, textX, middle, Theme.fade(Theme.TEXT, in));
-        else ui.shadowText(ui.regular, module.name, textX + ui.width(ui.regular, module.name) / 2, middle, Theme.fade(Theme.TEXT, in));
+        if (background.get()) ui.text(ui.regular, module.name, textX, middle, Theme.fade(textColor, in));
+        else ui.shadowText(ui.regular, module.name, textX + ui.width(ui.regular, module.name) / 2, middle, Theme.fade(textColor, in));
     }
 }
