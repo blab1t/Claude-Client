@@ -27,6 +27,12 @@
   Done: it follows changes of direction as fast as "Reaction (ms)" says, sometimes later. That used to be a fixed 120 ms.
   An enemy circling around the player gets hit 19 of 19 times instead of 8.
   Mistake to avoid: a limit per call (`HumanAim.JUMP`) meant something else with 20 calls a second than with 60.
+- 2026-12-28: Movements should not be straight lines but also stray up and down, and not speed up from 0 to 100 at
+  once. Also wants it to go faster.
+  Done: "Curve %" and "Slow start %", both different for every movement. A turn of 30° to the side strays about 2° up or
+  down. "Speed" goes up to 15, which is twice as fast as 10. In the real game 15 leaves no
+  time to speed up, a turn of 40° takes 50 ms. Up to 10 it starts softly.
+  Mistake to avoid: "Up and down %" also shrank that straying. It only counts for the help up and down now.
 
 ## Requirements
 - Must feel human, for example by overaiming now and then and correcting it.

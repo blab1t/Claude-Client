@@ -25,6 +25,13 @@
   Done: `Steering` copies vanilla's movement and leads back to the own way. It never turns in the tick of a jump. With
   AimAssist on as well, 15 s of W on a bridge one block wide never lead off it, about half a block from the middle at
   most. Before, that fell off up to twice.
+- 2026-12-28: The turn should not be a straight line, and not go from 0 to 100 at once.
+  Done: "Turn in (ticks)", 2 by default, sometimes one more, and "Curve %" for up and down. "Turn back (ticks)" is 1 by
+  default, because the hit only has the target in the crosshair when the view is back in that tick.
+  Mistake to avoid: turning further than about 55° for several ticks makes `Steering` let go of W. That ends the sprint,
+  and with it the knockback. So only the last tick before the hit goes further than about 50°.
+  In the real game on a bridge 3 wide, with silent AimAssist: 29 of 31 hits steered at the default, 25 of 28 with one
+  tick, 25 of 31 with four. Never fell off.
 
 ## Requirements
 - Void mode: find the angle the void is at and aim the knockback there.
@@ -33,7 +40,7 @@
 ## How it works
 - In 1.8.9 the extra knockback of a sprint or Knockback hit follows the attacker's yaw, not their position.
 - The attack packet is sent before that tick's rotation, so the server uses the yaw of the tick before.
-  A click is therefore held back for one tick: that tick sends the turn, the next one hits, already looking back.
+  A click is therefore held back while the view turns. The tick after the full turn hits, already looking back.
 - Only a sprint hit (or the Knockback enchantment) can be steered, and a hit ends the sprint on the server without
   telling the client. That is what "W-tap after hits" is for. Without it only the first hit of a sprint works.
 - The turned yaw is used for movement too, so sent movement and sent rotation agree (`Look`). Other keys get pressed

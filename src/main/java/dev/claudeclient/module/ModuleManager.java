@@ -2,6 +2,7 @@ package dev.claudeclient.module;
 
 import dev.claudeclient.module.impl.AimAssist;
 import dev.claudeclient.module.impl.AntiBot;
+import dev.claudeclient.module.impl.AttributeSwap;
 import dev.claudeclient.module.impl.AutoClicker;
 import dev.claudeclient.module.impl.BedAlarm;
 import dev.claudeclient.module.impl.BedEsp;
@@ -39,6 +40,7 @@ public final class ModuleManager {
         // Public modules. Premium ones are listed in premium/src/main/resources/META-INF/services.
         register(new AimAssist());
         register(new AntiBot());
+        register(new AttributeSwap());
         register(new AutoClicker());
         register(new BedAlarm());
         register(new BedEsp());

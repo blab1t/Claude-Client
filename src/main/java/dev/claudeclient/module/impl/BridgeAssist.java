@@ -6,6 +6,7 @@ import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.util.Input;
 import dev.claudeclient.util.Look;
+import dev.claudeclient.util.SneakTiming;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.util.AxisAlignedBB;
@@ -18,12 +19,16 @@ import java.util.Random;
 public final class BridgeAssist extends Module {
     private final NumberSetting maxEdge = add(new NumberSetting("Edge variation", 0.12, 0.02, 0.25, 0.01),
             "How early it may sneak, in blocks before the edge. Different for every block.");
-    private final NumberSetting minRelease = add(new NumberSetting("Min sneak release (ms)", 60, 0, 400, 5),
+    private final NumberSetting minRelease = add(new NumberSetting("Min sneak release (ms)", 40, 0, 400, 5),
             "The shortest it keeps sneaking once a block is under you.");
-    private final NumberSetting maxRelease = add(new NumberSetting("Max sneak release (ms)", 140, 0, 400, 5),
+    private final NumberSetting maxRelease = add(new NumberSetting("Max sneak release (ms)", 190, 0, 400, 5),
             "The longest it normally keeps sneaking once a block is under you.");
     private final NumberSetting lingerChance = add(new NumberSetting("Sneak too long %", 5, 0, 40, 1),
-            "How often it lets go clearly too late, like people do.");
+            "How often it lets go too late, like people do. The next two settings say how much.");
+    private final NumberSetting minLinger = add(new NumberSetting("Min too long (ms)", 30, 0, 400, 5),
+            "The least it adds when it sneaks too long.");
+    private final NumberSetting maxLinger = add(new NumberSetting("Max too long (ms)", 100, 0, 400, 5),
+            "The most it adds when it sneaks too long.");
     private final NumberSetting minPitch = add(new NumberSetting("Min look down angle", 60, 0, 90, 1),
             "Only works while you look down at least this far. 90 is straight down.");
     private final BooleanSetting backwardsOnly = add(new BooleanSetting("Only walking backwards", true),
@@ -39,9 +44,9 @@ public final class BridgeAssist extends Module {
     private boolean sneaking;
     /** How far before the real edge to sneak. Rolled again for every block. */
     private double edge = 0.05;
-    private double releaseAt;
-    /** Slowly wandering rhythm: a bridge gets a bit slower or faster over time. */
-    private double rhythm;
+    private final SneakTiming timing = new SneakTiming(random);
+    /** Ticks until it lets go, or -1 while there is still an edge. */
+    private int releaseIn = -1;
     /** Ticks since the feet left the ground, and after how many to sneak. Rolled again for every jump. */
     private int inAir, airDelay;
 
@@ -57,15 +62,14 @@ public final class BridgeAssist extends Module {
             release();
             return;
         }
-        double now = System.nanoTime() / 1e6;
         if (mc.thePlayer.onGround) inAir = 0;
         if (mc.thePlayer.onGround ? needsSneak() : onJump.get() && sneaksInAir()) {
             sneaking = true;
-            releaseAt = 0;
-        } else if (sneaking && releaseAt == 0) {
-            releaseAt = now + releaseDelay();
+            releaseIn = -1;
+        } else if (sneaking && releaseIn < 0) {
+            releaseIn = timing.next(minRelease.get(), maxRelease.get(), lingerChance.get(), minLinger.get(), maxLinger.get());
         }
-        if (sneaking && releaseAt != 0 && now >= releaseAt) {
+        if (sneaking && releaseIn >= 0 && releaseIn-- == 0) {
             sneaking = false;
             edge = 0.02 + random.nextDouble() * (maxEdge.get() - 0.02);
         }
@@ -115,19 +119,10 @@ public final class BridgeAssist extends Module {
         return mc.theWorld.getCollidingBoundingBoxes(mc.thePlayer, feet.offset(x, 0, z)).isEmpty();
     }
 
-    /** Bell curve between min and max around the current rhythm, sometimes held clearly too long. */
-    private double releaseDelay() {
-        double low = Math.min(minRelease.get(), maxRelease.get()), high = Math.max(minRelease.get(), maxRelease.get());
-        rhythm = rhythm * 0.9 + random.nextGaussian() * 0.08;
-        double t = 0.5 + rhythm + random.nextGaussian() * 0.17;
-        double delay = low + (high - low) * Math.max(0, Math.min(1, t));
-        return random.nextInt(100) < lingerChance.get() ? delay + 80 + random.nextDouble() * 220 : delay;
-    }
-
     private void release() {
         if (!sneaking) return;
         sneaking = false;
-        releaseAt = 0;
+        releaseIn = -1;
         KeyBinding sneak = mc.gameSettings.keyBindSneak;
         Input.hold(sneak, mc.currentScreen == null && Input.isHeld(sneak));
     }

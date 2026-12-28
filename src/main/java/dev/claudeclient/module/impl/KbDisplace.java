@@ -5,6 +5,7 @@ import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
+import dev.claudeclient.util.Flick;
 import dev.claudeclient.util.Input;
 import dev.claudeclient.util.Knockback;
 import dev.claudeclient.util.Look;
@@ -15,6 +16,7 @@ import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
@@ -31,10 +33,12 @@ import java.util.Random;
  * Extra knockback from sprinting or the enchantment follows the attacker's yaw, not their position. A hit reaches
  * the server before that tick's rotation does, so it uses the yaw of the tick before.
  *
- * <p>That gives the order here: keep a click back for one tick, send the turn in that tick, then hit while already
+ * <p>That gives the order here: keep a click back for a few ticks, turn further in each of them, then hit while already
  * looking at the target again. The server sees a flick, and a hit with the target in the crosshair.
  */
 public final class KbDisplace extends Module {
+    private static KbDisplace instance;
+
     private final ModeSetting direction = add(new ModeSetting("Direction", "Void", "Void", "Left", "Right", "Random"),
             "Where to push the target. Void aims exactly where they fall, Left and Right straight to the side.");
     private final ModeSetting onFlat = add(new ModeSetting("Void mode on flat", "Random", "Off", "Left", "Right", "Random"),
@@ -51,6 +55,12 @@ public final class KbDisplace extends Module {
             "How much the direction differs from hit to hit, in degrees.");
     private final NumberSetting chance = add(new NumberSetting("Chance %", 80, 5, 100, 5),
             "How many of your hits get displaced.");
+    private final NumberSetting turnIn = add(new NumberSetting("Turn in (ticks)", 2, 1, 5, 1),
+            "How long it takes to turn before the hit, sometimes a tick longer. It starts slowly. 1 turns all at once. The hit waits for it.");
+    private final NumberSetting turnBack = add(new NumberSetting("Turn back (ticks)", 1, 1, 4, 1),
+            "How long it takes to turn back. With 1 the hit has the target in the crosshair again. More looks smoother, but strict anticheats may see you hit someone you do not look at.");
+    private final NumberSetting curve = add(new NumberSetting("Curve %", 100, 0, 300, 10),
+            "How far the turn strays up and down. Different every time.");
     private final BooleanSetting stayOnTarget = add(new BooleanSetting("Never leave target", false),
             "Turns only as far as the crosshair stays on the target. Safest, but barely moves anyone.");
     private final BooleanSetting resetSprint = add(new BooleanSetting("W-tap after hits", true),
@@ -67,9 +77,13 @@ public final class KbDisplace extends Module {
 
     /** A click kept back until the server has the turn. */
     private boolean clickWaiting, clickIsReal;
+    private EntityLivingBase flickedFor;
+    private final Flick flick = new Flick(random);
     private double planned;
+    /** Where the turn leads. Stays the same when the own view moves in the meantime. */
+    private double goalYaw;
     /** Turn still left in the tick of the hit. Nobody flicks back to exactly the same spot. */
-    private double leftover;
+    private double leftover, leftoverPitch;
     private int untilNext;
     /** Whether the flicked click has hit nobody so far. */
     private boolean missed;
@@ -82,30 +96,47 @@ public final class KbDisplace extends Module {
     /** Above 0: ticks until W is let go. Below 0: ticks it stays up. */
     private int tap;
 
-    private double turn, shown, shownBefore;
+    private double turn, shown, shownBefore, turnPitch, shownPitch, shownPitchBefore;
 
     public KbDisplace() {
         super("KB Displace", Category.COMBAT, "Flicks your aim right before a hit to steer the knockback.");
+        instance = this;
     }
 
     /** Last, so that clicks queued by other modules in this tick are included. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onTickStart(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
+        handleClicks();
+        AttributeSwap.afterClicks();
+    }
+
+    static boolean isOn() {
+        return instance.isActive();
+    }
+
+    private void handleClicks() {
         tapForward();
         KeyBinding attack = mc.gameSettings.keyBindAttack;
         if (clickWaiting) {
-            // The server has the turn now. Clicks made in the meantime melt into this one.
-            clickWaiting = false;
+            // Clicks made in the meantime melt into this one.
             takeClicks(attack);
+            if (mc.currentScreen == null && !flick.isThere() && !Velocity.needsHit()) return;
+            // The server has the turn now.
+            clickWaiting = false;
             if (mc.currentScreen != null) return;
             if (clickIsReal) KeyBinding.setKeyBindState(attack.getKeyCode(), Input.isHeld(attack));
             KeyBinding.onTick(attack.getKeyCode());
-            leftover = Look.snap(keepOn(decidedFor, planned * (0.1 + random.nextDouble() * 0.25)));
+            flick.turnBack((int) Math.round(turnBack.get()));
+            double share = 0.1 + random.nextDouble() * 0.25, up = flick.lift(planned) * share;
+            leftover = keepOn(flickedFor, planned * share, up);
+            leftoverPitch = leftover == 0 ? 0 : up * leftover / (planned * share);
             untilNext = 3 + pingTicks();
             missed = true;
-        } else if (mc.currentScreen == null && (planned = planTurn()) != 0 && takeClicks(attack)) {
-            clickWaiting = true;
+        } else if (mc.currentScreen == null) {
+            double next = planTurn();
+            if (next == 0 || !takeClicks(attack)) return;
+            startFlick(next);
             clickIsReal = false;
         }
     }
@@ -113,10 +144,22 @@ public final class KbDisplace extends Module {
     /** A real click arrives in the middle of the tick, after the handler above. */
     @SubscribeEvent
     public void onMouse(MouseEvent event) {
-        if (!event.buttonstate || event.button - 100 != mc.gameSettings.keyBindAttack.getKeyCode() || clickWaiting) return;
-        if ((planned = planTurn()) == 0) return;
+        if (!event.buttonstate || event.button - 100 != mc.gameSettings.keyBindAttack.getKeyCode()) return;
+        if (!clickWaiting) {
+            double next = planTurn();
+            if (next == 0) return;
+            startFlick(next);
+        }
         event.setCanceled(true);
-        clickWaiting = clickIsReal = true;
+        clickIsReal = true;
+    }
+
+    private void startFlick(double turn) {
+        clickWaiting = true;
+        planned = turn;
+        flickedFor = decidedFor;
+        goalYaw = mc.thePlayer.rotationYaw + planned;
+        flick.start(curve.get() / 100);
     }
 
     private static boolean takeClicks(KeyBinding key) {
@@ -129,17 +172,45 @@ public final class KbDisplace extends Module {
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.START || event.player != mc.thePlayer) return;
-        turn = clickWaiting ? planned : leftover;
-        leftover = 0;
-        Look.turnSilently(turn, 0);
+        turn = turnPitch = 0;
+        // A sprint jump goes where the server's view points, so the turn waits for the next tick.
+        if (!Look.jumpsNow()) {
+            if (clickWaiting) {
+                planned = goalYaw - mc.thePlayer.rotationYaw;
+                double share = flick.next();
+                turn = flick.isThere() ? planned : keepSprint(planned * share);
+                turnPitch = flick.pitch(planned);
+            } else if (flick.isTurningBack()) {
+                turn = keepSprint(planned * flick.next());
+                turnPitch = flick.pitch(planned);
+            } else {
+                turn = leftover;
+                turnPitch = leftoverPitch;
+            }
+        }
+        leftover = leftoverPitch = 0;
+        Look.turnSilently(turn = Look.snap(turn), turnPitch = Look.snap(turnPitch));
+    }
+
+    /** Only one tick in a row may turn so far that walking on needs other keys than W. The next one ends the sprint. */
+    private double keepSprint(double turn) {
+        if (!mc.thePlayer.isSprinting()) return turn;
+        double[] way = Look.walkingDirection();
+        if (way[0] == 0 && way[1] == 0) return turn;
+        double keys = MathHelper.wrapAngleTo180_double(Math.toDegrees(Math.atan2(-way[0], way[1])) - mc.thePlayer.rotationYaw);
+        // More than about 55 adds up over the ticks until only other keys lead back to the way.
+        double most = 43 + random.nextDouble() * 9;
+        return Math.abs(keys) > most ? turn : Math.max(keys - most, Math.min(keys + most, turn));
     }
 
     @SubscribeEvent
     public void onTickEnd(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || mc.thePlayer == null) return;
         shownBefore = shown;
+        shownPitchBefore = shownPitch;
         shown = turn;
-        turn = 0;
+        shownPitch = turnPitch;
+        turn = turnPitch = 0;
         // Nothing to wait for after a miss, so the next click may flick again.
         untilNext = missed ? 0 : Math.max(0, untilNext - 1);
         missed = false;
@@ -155,6 +226,7 @@ public final class KbDisplace extends Module {
         // In third person the head already shows it.
         if (offset == 0 || silent.get() || mc.gameSettings.thirdPersonView != 0) return;
         event.yaw += offset;
+        event.pitch += shownPitchBefore + (shownPitch - shownPitchBefore) * event.renderPartialTicks;
         mc.renderGlobal.setDisplayListEntitiesDirty();
     }
 
@@ -208,17 +280,19 @@ public final class KbDisplace extends Module {
     /** The turn for the next hit in degrees, 0 when there is nothing to steer. */
     private double planTurn() {
         // A sprint jump goes where the server's view points, so a turn in that tick would throw the player off to the side.
-        if (untilNext > 0 || knockbackLevel() == 0 || Look.jumpsNow() || Velocity.needsHit()) return 0;
+        if (untilNext > 0 || flick.isTurningBack() || knockbackLevel() == 0 || Look.jumpsNow() || Velocity.needsHit()) return 0;
         EntityLivingBase target = targetAhead();
         // Hits only count again once the target has stopped flashing; with a high ping, a bit earlier on this side.
-        if (target == null || target.hurtTime > 1 + pingTicks()) return 0;
+        if (target == null) return 0;
         if (decidedFor != target) {
             decidedFor = target;
+            flick.roll((int) Math.round(turnIn.get()));
             use = random.nextInt(100) < chance.get();
             wobble = random.nextGaussian() * variation.get();
             side = random.nextBoolean() ? 1 : -1;
         }
-        return use ? Look.snap(chooseTurn(target)) : 0;
+        if (!use || target.hurtTime > flick.length() + pingTicks()) return 0;
+        return Look.snap(chooseTurn(target));
     }
 
     /** The closest enemy or mob under the crosshair, or null. Blocks in front hide it. */
@@ -250,7 +324,7 @@ public final class KbDisplace extends Module {
     }
 
     /** Ticks until the answer to a hit can be seen here. At least one, even in singleplayer. */
-    private static int pingTicks() {
+    static int pingTicks() {
         NetworkPlayerInfo info = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
         return info == null ? 1 : Math.max(1, Math.min(8, (info.getResponseTime() + 49) / 50));
     }
@@ -321,20 +395,20 @@ public final class KbDisplace extends Module {
     }
 
     /** Shrinks the turn until the crosshair would still be on the target. */
-    private double keepOn(EntityLivingBase target, double offset) {
+    private double keepOn(EntityLivingBase target, double offset, double pitch) {
         for (double angle = Math.abs(offset); angle > 0; angle--) {
-            if (isOn(target, Math.signum(offset) * angle)) return Math.signum(offset) * angle;
+            if (isOn(target, Math.signum(offset) * angle, pitch * angle / Math.abs(offset))) return Math.signum(offset) * angle;
         }
         return 0;
     }
 
     private double limit(EntityLivingBase target, double offset) {
-        return stayOnTarget.get() ? keepOn(target, offset) : offset;
+        return stayOnTarget.get() ? keepOn(target, offset, 0) : offset;
     }
 
-    private boolean isOn(EntityLivingBase target, double offset) {
+    private boolean isOn(EntityLivingBase target, double offset, double pitch) {
         // The hitbox without vanilla's extra 0.1 border, which leaves room for the target to move.
-        return Look.meets(target.getEntityBoundingBox(), mc.thePlayer.getPositionEyes(1f), mc.thePlayer.rotationYaw + offset, mc.thePlayer.rotationPitch, reach());
+        return Look.meets(target.getEntityBoundingBox(), mc.thePlayer.getPositionEyes(1f), mc.thePlayer.rotationYaw + offset, mc.thePlayer.rotationPitch + pitch, reach());
     }
 
     @Override
@@ -343,6 +417,8 @@ public final class KbDisplace extends Module {
         tap = untilNext = 0;
         clickWaiting = sprintSent = sprintSpent = false;
         planned = leftover = turn = shown = shownBefore = 0;
-        decidedFor = attacked = null;
+        leftoverPitch = turnPitch = shownPitch = shownPitchBefore = 0;
+        flick.stop();
+        decidedFor = flickedFor = attacked = null;
     }
 }

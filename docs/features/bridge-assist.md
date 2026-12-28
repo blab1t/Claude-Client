@@ -13,6 +13,10 @@
 - 2026-12-23: Wants "Sneak on jump".
   Done: after a jump near an edge it sneaks in the air, a random moment after leaving the ground, until it landed.
   With the option off it lets go in the air.
+- 2026-12-28: "Sneak too long" lasted way too long. Wants to choose how long, and the normal times to differ more.
+  Cause: it added 80 to 300 ms. The normal times were almost always 2 or 3 ticks, since keys only count once per tick.
+  Done: "Min too long (ms)" and "Max too long (ms)", 30 to 100 by default. `SneakTiming` spreads the normal times over
+  1 to 4 ticks at the new defaults of 40 to 190 ms, and now and then 0.
 
 ## Requirements
 - Start with something basic, details were left to us.

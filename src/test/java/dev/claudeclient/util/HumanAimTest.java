@@ -80,6 +80,60 @@ public class HumanAimTest {
         assertTrue("loses the target: " + error / samples, error / samples < 7);
     }
 
+    /** A turn straight to the side, without trembling. Returns the furthest it strayed up or down, and the time it took. */
+    private static double[] sideways(HumanAim aim) {
+        aim.shake = aim.overaimChance = aim.reaction = 0;
+        double now = 1000, yaw = 0, pitch = 0, strayed = 0, arrived = 0;
+        aim.notice(now);
+        for (int i = 0; i < 240; i++, now += FRAME) {
+            aim.move(now, yaw, pitch, 30, 0, false);
+            yaw += aim.yaw;
+            pitch += aim.pitch;
+            if (Math.abs(pitch) > Math.abs(strayed)) strayed = pitch;
+            if (arrived == 0 && Math.abs(yaw - 30) < 2) arrived = now - 1000;
+        }
+        assertEquals(30, yaw, 1);
+        assertEquals(0, pitch, 1);
+        return new double[]{strayed, arrived};
+    }
+
+    @Test
+    public void straysUpAndDownDifferentlyEveryTime() {
+        int up = 0, down = 0, runs = 300;
+        double total = 0;
+        for (int seed = 0; seed < runs; seed++) {
+            double strayed = sideways(aim(seed))[0];
+            if (strayed < -0.3) up++;
+            if (strayed > 0.3) down++;
+            total += Math.abs(strayed);
+        }
+        System.out.printf("aim: strays %.1f degrees on a turn of 30, %d up and %d down of %d%n", total / runs, up, down, runs);
+        assertTrue(up > runs / 4 && down > runs / 4);
+        assertTrue("not a curve but a detour: " + total / runs, total / runs < 4);
+        double straight = 0;
+        for (int seed = 0; seed < runs; seed++) {
+            HumanAim aim = aim(seed);
+            aim.curve = 0;
+            straight += Math.abs(sideways(aim)[0]);
+        }
+        // Not 0, because pushes land a bit off either way.
+        assertTrue(straight / runs + " without a curve", straight < total * 0.8);
+    }
+
+    @Test
+    public void higherSpeedsAreFaster() {
+        double[] speeds = {5, 10, 15}, times = new double[3];
+        for (int i = 0; i < speeds.length; i++) {
+            for (int seed = 0; seed < 100; seed++) {
+                HumanAim aim = aim(seed);
+                aim.speed = speeds[i];
+                times[i] += sideways(aim)[1] / 100;
+            }
+        }
+        System.out.printf("aim: 30 degrees take %.0f, %.0f and %.0f ms at speed 5, 10 and 15%n", times[0], times[1], times[2]);
+        assertTrue(times[0] > times[1] && times[1] > times[2]);
+    }
+
     @Test
     public void rests() {
         HumanAim aim = aim(1);

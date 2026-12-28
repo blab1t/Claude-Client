@@ -28,7 +28,7 @@ public final class AutoClicker extends Clicker {
     private final NumberSetting missChance = add(new NumberSetting("Miss chance %", 35, 5, 100, 5),
             "How many clicks are left out during a fast turn.");
     private final BooleanSetting weaponOnly = add(new BooleanSetting("Weapons only", true),
-            "Only clicks while you hold a sword or an axe.");
+            "Only clicks while you hold a sword, an axe or a stick.");
     private final BooleanSetting breakBlocks = add(new BooleanSetting("Mine blocks normally", true),
             "Keeps the button down on blocks, so you can still break them. In the middle of a fight only on beds.");
 

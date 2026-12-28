@@ -40,6 +40,10 @@ public final class Velocity extends Module {
             "Jump reset jumps towards the attacker, Reduce hits back at once. Smart reduces, and jumps when it cannot hit a player.");
     private final NumberSetting jumpChance = add(new NumberSetting("Jump chance %", 60, 5, 100, 5),
             "How many hits get a jump reset. It needs you to sprint towards the attacker. Nobody times all of them.");
+    private final NumberSetting perfectJumps = add(new NumberSetting("Perfect jumps %", 80, 5, 100, 5),
+            "How many of the jump resets come in exactly the right tick. The others come late.");
+    private final NumberSetting ticksOff = add(new NumberSetting("Ticks off", 2, 0, 5, 1),
+            "How many ticks late the other jumps are at most, mostly fewer. You are in the air by then, so a late one rarely helps. 0 makes all of them perfect.");
     private final NumberSetting reduceChance = add(new NumberSetting("Reduce chance %", 80, 5, 100, 5),
             "How many hits get reduced. Only works while you attack a player, because hitting mobs does not slow you down.");
     private final NumberSetting reduceHits = add(new NumberSetting("Reduce hits", 1, 1, 3, 1),
@@ -51,7 +55,9 @@ public final class Velocity extends Module {
     /** Percent added to the chances. Wanders slowly, because everyone has good and bad moments. */
     private double form;
     private int sinceKnockback, hitsLeft;
-    private boolean hitting, jumping;
+    private boolean hitting;
+    /** Ticks until the jump key goes down, or -1, and for how many more it stays down. */
+    private int jumpIn = -1, jumpHeld;
 
     public Velocity() {
         super("Velocity", Category.COMBAT, "Takes less knockback by jumping or hitting back at the right moment.");
@@ -71,11 +77,16 @@ public final class Velocity extends Module {
         sinceKnockback++;
         if (mc.currentScreen != null) {
             hitsLeft = 0;
+            jumpIn = -1;
             return;
         }
         if (wasHit()) {
             soften(sinceKnockback < COMBO);
             sinceKnockback = 0;
+        }
+        if (jumpIn >= 0 && jumpIn-- == 0) {
+            jumpHeld = 1 + random.nextInt(3);
+            Input.hold(mc.gameSettings.keyBindJump, true);
         }
         if (hitsLeft == 0) return;
         hitsLeft--;
@@ -89,8 +100,10 @@ public final class Velocity extends Module {
         lastX = mc.thePlayer.motionX;
         lastY = mc.thePlayer.motionY;
         lastZ = mc.thePlayer.motionZ;
-        if (!jumping) return;
-        jumping = false;
+        if (jumpHeld > 0 && --jumpHeld == 0) releaseJump();
+    }
+
+    private static void releaseJump() {
         KeyBinding jump = mc.gameSettings.keyBindJump;
         Input.hold(jump, mc.currentScreen == null && Input.isHeld(jump));
     }
@@ -109,11 +122,15 @@ public final class Velocity extends Module {
         // air longer than the hit alone, and there the next hit throws much further.
         if (mode.is("Smart") && (hit || combo && mc.thePlayer.motionY < JUMP)) jump = false;
         form = form * 0.9 + random.nextGaussian() * 5;
-        if (jump && succeeds(jumpChance)) {
-            jumping = true;
-            Input.hold(mc.gameSettings.keyBindJump, true);
-        }
+        jumpIn = jump && succeeds(jumpChance) ? jumpDelay() : -1;
         hitsLeft = hit && succeeds(reduceChance) ? (int) Math.round(reduceHits.get()) : 0;
+    }
+
+    /** How many ticks late this jump is. Being off by one is more common than being off by a lot. */
+    private int jumpDelay() {
+        int most = (int) Math.round(ticksOff.get());
+        if (most == 0 || succeeds(perfectJumps)) return 0;
+        return 1 + random.nextInt(1 + random.nextInt(most));
     }
 
     private boolean succeeds(NumberSetting chance) {
@@ -158,5 +175,8 @@ public final class Velocity extends Module {
     protected void onDisable() {
         hitting = false;
         hitsLeft = 0;
+        jumpIn = -1;
+        if (jumpHeld > 0) releaseJump();
+        jumpHeld = 0;
     }
 }

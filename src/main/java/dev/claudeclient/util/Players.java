@@ -10,6 +10,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemAxe;
 import net.minecraft.item.ItemSword;
@@ -43,10 +44,11 @@ public final class Players {
         return mobs && entity instanceof EntityLiving && !(entity instanceof EntityVillager) && entity.isEntityAlive();
     }
 
+    /** Sticks count too, because servers hand them out with a lot of knockback. */
     public static boolean holdsWeapon() {
         if (mc.thePlayer.getHeldItem() == null) return false;
         Item item = mc.thePlayer.getHeldItem().getItem();
-        return item instanceof ItemSword || item instanceof ItemAxe;
+        return item instanceof ItemSword || item instanceof ItemAxe || item == Items.stick;
     }
 
     /** Health points, golden hearts included. Servers that hide them may send something that is not a number. */

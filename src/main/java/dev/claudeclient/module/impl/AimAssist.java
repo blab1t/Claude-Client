@@ -38,8 +38,8 @@ public final class AimAssist extends Module {
             "How far away an enemy can be, in blocks.");
     private final NumberSetting view = add(new NumberSetting("Field of view", 70, 10, 360, 5),
             "Only starts on enemies inside this angle around your crosshair. 360 is all around you.");
-    private final NumberSetting speed = add(new NumberSetting("Speed", 5, 1, 10, 0.5),
-            "How quick each movement is.");
+    private final NumberSetting speed = add(new NumberSetting("Speed", 5, 1, 15, 0.5),
+            "How quick each movement is. Above 10 is faster than most people, so it is easier to notice.");
     private final NumberSetting strength = add(new NumberSetting("Strength %", 50, 10, 100, 5),
             "How much of the way each movement covers. The rest is up to you. Silent always goes all the way.");
     private final NumberSetting vertical = add(new NumberSetting("Up and down %", 40, 0, 100, 5),
@@ -52,6 +52,10 @@ public final class AimAssist extends Module {
             "How much too far it goes then, on average.");
     private final NumberSetting shake = add(new NumberSetting("Shake %", 50, 0, 200, 10),
             "How much the hand trembles. 100 is natural.");
+    private final NumberSetting curve = add(new NumberSetting("Curve %", 100, 0, 300, 10),
+            "How far movements stray from a straight line, also up and down. Different every time. 100 is natural.");
+    private final NumberSetting slowStart = add(new NumberSetting("Slow start %", 50, 0, 100, 5),
+            "How gently movements speed up. Higher starts slower and is fastest later. Varies every time.");
     private final BooleanSetting wander = add(new BooleanSetting("Moving aim point", true),
             "Drifts around on the body instead of always aiming at the same spot.");
     private final BooleanSetting onTarget = add(new BooleanSetting("Help on target", false),
@@ -63,7 +67,7 @@ public final class AimAssist extends Module {
     private final BooleanSetting notMining = add(new BooleanSetting("Not while mining", true),
             "Lets go once you break a block for half a second.");
     private final BooleanSetting weaponOnly = add(new BooleanSetting("Weapons only", true),
-            "Only helps while you hold a sword or an axe.");
+            "Only helps while you hold a sword, an axe or a stick.");
     private final BooleanSetting mobs = add(new BooleanSetting("Also mobs", true),
             "Helps with zombies and other mobs too, not only with players.");
     private final BooleanSetting silent = add(new BooleanSetting("Silent", false),
@@ -97,7 +101,7 @@ public final class AimAssist extends Module {
         watchPlayer(now);
         if (silent.get() || !aimFrom(now, mc.thePlayer.rotationYaw, mc.thePlayer.rotationPitch, event.renderTickTime)) return;
         owedYaw += aim.yaw;
-        owedPitch += aim.pitch * vertical.get() / 100;
+        owedPitch += aim.pitch;
         double yaw = Look.snap(owedYaw), pitch = Look.snap(owedPitch);
         Look.turn(yaw, pitch);
         owedYaw -= yaw;
@@ -145,6 +149,9 @@ public final class AimAssist extends Module {
         aim.overaimChance = overaim.get() / 100;
         aim.overaimBy = overaimBy.get() / 100;
         aim.shake = shake.get() / 100;
+        aim.curve = curve.get() / 100;
+        aim.slowStart = slowStart.get() / 100;
+        aim.vertical = silent.get() ? 1 : vertical.get() / 100;
         // Inside someone every direction hits, and which one leads to them changes all the time.
         boolean resting = box.isVecInside(eyes) || !silent.get() && !onTarget.get() && Look.meets(box, eyes, yaw, pitch, range.get() + 1);
         aim.move(now, yaw, pitch, to[0], to[1], resting);

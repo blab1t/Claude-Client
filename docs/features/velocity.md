@@ -4,7 +4,11 @@
 - (nothing yet)
 
 ## Wanted changed
-- (nothing yet)
+- 2026-12-28: Wants to set how exact the jump resets are, as 0 to X ticks off.
+  Done: "Perfect jumps %" and "Ticks off". The others press jump 1 to X ticks late, mostly by 1. The knockback has lifted
+  the player off the ground by then, so a late one looks human but does nothing: 0.56 blocks back in the real game, the same as without a jump, and 0.09
+  with a perfect one. Too early is not possible,
+  because the hit is not known before it arrives.
 
 ## Requirements
 - 2026-12-23: Jump reset and reduce, plus a smart mode that takes the better one of the two for the situation.
