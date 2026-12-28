@@ -21,6 +21,7 @@ its contents in the public repo. Add `-Ppublic` to build or run without it.
 - **Timer**: configurable Minecraft tick speed with mouse, damage, and falling conditions.
 - **Stasis**: configurable Minecraft tick speed that returns to 1.0 while eating or placing blocks.
 - **Bluetooth Break**: accelerated block breaking for all blocks or only obsidian.
+- **NoHurtCam**: removes the camera shake when you take damage.
 
 ## Updates
 

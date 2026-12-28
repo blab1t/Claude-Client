@@ -10,6 +10,8 @@ public final class NumberSetting extends Setting<Double> {
     public final double min, max, step;
     private final double split, lowerStep, upperStep;
     private final boolean piecewise;
+    private String unit = "";
+    private int decimals = -1;
 
     public NumberSetting(String name, double defaultValue, double min, double max, double step) {
         super(name, defaultValue);
@@ -58,8 +60,16 @@ public final class NumberSetting extends Setting<Double> {
 
     public String format() {
         BigDecimal value = BigDecimal.valueOf(get());
+        if (decimals >= 0) return value.setScale(decimals, RoundingMode.HALF_UP).toPlainString() + unit;
         if (piecewise && get() >= split) return value.setScale(1, RoundingMode.HALF_UP).toPlainString();
         return value.stripTrailingZeros().toPlainString();
+    }
+
+    /** Shows the value with a fixed number of decimals and a unit, such as 1.50x. */
+    public NumberSetting unit(String unit, int decimals) {
+        this.unit = unit;
+        this.decimals = decimals;
+        return this;
     }
 
     @Override
