@@ -90,6 +90,11 @@ public final class Render2D {
         return Minecraft.getMinecraft().displayWidth / scale;
     }
 
+    /** Pixels in the current window per unit used by this renderer. */
+    public float pixelScale() {
+        return scale;
+    }
+
     public float screenHeight() {
         return Minecraft.getMinecraft().displayHeight / scale;
     }

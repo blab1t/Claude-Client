@@ -44,7 +44,14 @@ tasks.processResources {
     filesMatching("mcmod.info") { expand("version" to version) }
 }
 
+// Both editions need this, NoHurtCam does nothing without it.
+val corePlugin = mapOf(
+    "FMLCorePlugin" to "dev.claudeclient.core.ClaudeClientCorePlugin",
+    "FMLCorePluginContainsFMLMod" to "true"
+)
+
 tasks.jar {
+    manifest.attributes(corePlugin)
     archiveClassifier.set("public-dev")
     destinationDirectory.set(layout.buildDirectory.dir("devlibs"))
 }
@@ -64,6 +71,7 @@ if (hasPremium) {
     dependencies { runtimeOnly(premium.output) }
 
     val premiumDevJar = tasks.register<Jar>("premiumDevJar") {
+        manifest.attributes(corePlugin)
         archiveClassifier.set("premium-dev")
         destinationDirectory.set(layout.buildDirectory.dir("devlibs"))
         from(main.output, premium.output)

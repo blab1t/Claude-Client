@@ -45,6 +45,9 @@ public abstract class Module {
         return add(setting);
     }
 
+    /** Short value shown behind the name in the HUD, or null for none. */
+    public String info() { return null; }
+
     /** Runs when the module becomes active. The player and world exist. */
     protected void onEnable() {}
 
