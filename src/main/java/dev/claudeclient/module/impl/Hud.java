@@ -70,7 +70,20 @@ public final class Hud extends Module {
     }
 
     private float width(Module module) {
-        return ui.width(ui.regular, module.name) + PADDING * 2 + BAR;
+        return textWidth(label(module)) + PADDING * 2 + BAR;
+    }
+
+    private String label(Module module) {
+        String info = module.info();
+        return info == null || info.isEmpty() ? module.name : module.name + " " + info;
+    }
+
+    private boolean ravenFont() {
+        return preset.is("Grayscale");
+    }
+
+    private float textWidth(String text) {
+        return ravenFont() ? mc.fontRendererObj.getStringWidth(text) / ui.pixelScale() : ui.width(ui.regular, text);
     }
 
     /** Left end of a line that has slid in that far. */
@@ -108,7 +121,16 @@ public final class Hud extends Module {
         ui.rect(right ? x + width(module) - BAR : x, y, BAR, height, 0, Theme.fade(color, in));
         // Letters sit a bit low in their line.
         float textX = right ? x + PADDING : x + PADDING + BAR, middle = y + height / 2 - 0.8f;
-        if (background.get()) ui.text(ui.regular, module.name, textX, middle, Theme.fade(textColor, in));
-        else ui.shadowText(ui.regular, module.name, textX + ui.width(ui.regular, module.name) / 2, middle, Theme.fade(textColor, in));
+        String text = label(module);
+        if (ravenFont()) {
+            int argb = Theme.fade(textColor, in);
+            int drawX = Math.round(textX * ui.pixelScale());
+            int drawY = Math.round(middle * ui.pixelScale() - 4.5f * ui.pixelScale());
+            mc.fontRendererObj.drawStringWithShadow(text, drawX, drawY, argb);
+        } else if (background.get()) {
+            ui.text(ui.regular, text, textX, middle, Theme.fade(textColor, in));
+        } else {
+            ui.shadowText(ui.regular, text, textX + textWidth(text) / 2, middle, Theme.fade(textColor, in));
+        }
     }
 }

@@ -10,6 +10,7 @@ import dev.claudeclient.module.impl.BridgeAssist;
 import dev.claudeclient.module.impl.BluetoothBreak;
 import dev.claudeclient.module.impl.EnemyArrows;
 import dev.claudeclient.module.impl.FastPlace;
+import dev.claudeclient.module.impl.FastMine;
 import dev.claudeclient.module.impl.Fullbright;
 import dev.claudeclient.module.impl.Hud;
 import dev.claudeclient.module.impl.ItemEsp;
@@ -48,6 +49,7 @@ public final class ModuleManager {
         register(new BluetoothBreak());
         register(new EnemyArrows());
         register(new FastPlace());
+        register(new FastMine());
         register(new Fullbright());
         register(new Hud());
         register(new ItemEsp());
