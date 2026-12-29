@@ -4,6 +4,7 @@ import dev.claudeclient.config.ConfigManager;
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.KeySetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
 import org.junit.Before;
@@ -26,6 +27,7 @@ public class ConfigManagerTest {
         final NumberSetting range = add(new NumberSetting("Range", 3, 0, 6, 0.1));
         final ModeSetting mode = add(new ModeSetting("Mode", "A", "A", "B"));
         final BooleanSetting flag = add(new BooleanSetting("Flag", false));
+        final KeySetting extraKey = add(new KeySetting("Extra key"));
 
         Fake(String name) {
             super(name, Category.MISC, "");
@@ -55,6 +57,11 @@ public class ConfigManagerTest {
         module.range.set(4.234);
         module.mode.set("B");
         module.flag.set(true);
+        module.extraKey.set(35);
+        assertTrue(configs.switchTo("default"));
+        assertEquals(0, (int) module.extraKey.get());
+        assertTrue(configs.switchTo("legit"));
+        assertEquals(35, (int) module.extraKey.get());
         assertTrue(configs.switchTo("default"));
         assertFalse(module.isEnabled());
         assertEquals(0, module.getKey());

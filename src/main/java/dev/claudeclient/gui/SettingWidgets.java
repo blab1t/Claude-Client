@@ -2,6 +2,7 @@ package dev.claudeclient.gui;
 
 import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.ColorSetting;
+import dev.claudeclient.setting.KeySetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.setting.Setting;
@@ -31,6 +32,7 @@ final class SettingWidgets {
         if (setting instanceof NumberSetting) return new Slider((NumberSetting) setting);
         if (setting instanceof ModeSetting) return new Choice((ModeSetting) setting);
         if (setting instanceof ColorSetting) return new ColorPicker((ColorSetting) setting);
+        if (setting instanceof KeySetting) return new Bind(setting.name, ((KeySetting) setting)::get, ((KeySetting) setting)::set);
         throw new IllegalArgumentException("No widget for " + setting.getClass());
     }
 
@@ -188,8 +190,8 @@ final class SettingWidgets {
         private final IntConsumer change;
         private boolean listening;
 
-        Bind(IntSupplier key, IntConsumer change) {
-            super("Key");
+        Bind(String label, IntSupplier key, IntConsumer change) {
+            super(label);
             this.key = key;
             this.change = change;
         }

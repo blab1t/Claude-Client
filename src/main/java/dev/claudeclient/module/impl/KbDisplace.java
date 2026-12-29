@@ -298,8 +298,8 @@ public final class KbDisplace extends Module {
         return Look.snap(chooseTurn(target));
     }
 
-    /** The closest enemy or mob under the crosshair, or null. Blocks in front hide it. */
-    private EntityLivingBase targetAhead() {
+    /** The closest enemy or mob under the crosshair, or null. Blocks in front hide it, teammates do not. */
+    static EntityLivingBase targetAhead() {
         double reach = reach();
         Vec3 eyes = mc.thePlayer.getPositionEyes(1f), way = Look.direction(mc.thePlayer.rotationYaw, mc.thePlayer.rotationPitch);
         Vec3 end = eyes.addVector(way.xCoord * reach, way.yCoord * reach, way.zCoord * reach);

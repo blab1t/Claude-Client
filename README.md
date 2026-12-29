@@ -32,7 +32,8 @@ also runs on older ones, without updates.
 
 1. Extend `Module` in a public class. Add settings with `add(setting, "text")`; the GUI shows the text when the
    setting is clicked. Use `@SubscribeEvent` methods for events.
-   Setting types: `BooleanSetting`, `NumberSetting`, `ModeSetting`, `ColorSetting`.
+   Setting types: `BooleanSetting`, `NumberSetting`, `ModeSetting`, `ColorSetting`,
+   `KeySetting`.
    Configs store values by setting name, so renaming a setting loses them.
 2. Public: register it in `ModuleManager`. Premium: add its class name to
    `premium/src/main/resources/META-INF/services/dev.claudeclient.module.Module`.
