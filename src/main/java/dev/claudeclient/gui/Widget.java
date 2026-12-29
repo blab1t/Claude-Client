@@ -6,6 +6,11 @@ abstract class Widget {
 
     abstract float height();
 
+    /** Rows leave out what is not shown. */
+    boolean isShown() {
+        return true;
+    }
+
     abstract void draw(Render2D ui, float mouseX, float mouseY);
 
     /** Returns the widget that should receive drags and keys, or null. */

@@ -1,7 +1,7 @@
 package dev.claudeclient.gui;
 
 /** Adds a small text below a control. Using the control opens it, a right-click opens or closes it. Only one is open at a time. */
-final class Explained extends Widget {
+class Explained extends Widget {
     private static final float INDENT = 9;
     private static Explained current;
 

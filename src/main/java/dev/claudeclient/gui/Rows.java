@@ -15,7 +15,7 @@ final class Rows extends Widget {
     @Override
     float height() {
         float total = TOP + BOTTOM;
-        for (Widget row : rows) total += row.height();
+        for (Widget row : rows) if (row.isShown()) total += row.height();
         return total;
     }
 
@@ -23,6 +23,7 @@ final class Rows extends Widget {
     void draw(Render2D ui, float mouseX, float mouseY) {
         float rowY = y + TOP;
         for (Widget row : rows) {
+            if (!row.isShown()) continue;
             row.x = x + INDENT;
             row.y = rowY;
             row.width = width - INDENT * 2;
@@ -34,7 +35,7 @@ final class Rows extends Widget {
     @Override
     Widget click(float mouseX, float mouseY, int button) {
         for (Widget row : rows) {
-            if (row.contains(mouseX, mouseY)) return row.click(mouseX, mouseY, button);
+            if (row.isShown() && row.contains(mouseX, mouseY)) return row.click(mouseX, mouseY, button);
         }
         return null;
     }

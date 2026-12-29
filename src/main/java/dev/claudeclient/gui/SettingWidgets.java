@@ -17,7 +17,12 @@ final class SettingWidgets {
 
     /** The control for a setting, together with the text about it. */
     static Widget row(Setting<?> setting) {
-        return new Explained(of(setting), setting.getDescription());
+        return new Explained(of(setting), setting.getDescription()) {
+            @Override
+            boolean isShown() {
+                return setting.isShown();
+            }
+        };
     }
 
     private static Widget of(Setting<?> setting) {
