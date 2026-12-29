@@ -19,7 +19,6 @@ its contents in the public repo. Add `-Ppublic` to build or run without it.
 
 - **Blink**: inbound, outbound, or both; optional real-time entity/block updates and activation position markers.
 - **Timer**: configurable Minecraft tick speed with mouse, damage, and falling conditions.
-- **Stasis**: configurable Minecraft tick speed that returns to 1.0 while eating or placing blocks.
 - **NoHurtCam**: removes the camera shake when you take damage.
 
 ## Updates

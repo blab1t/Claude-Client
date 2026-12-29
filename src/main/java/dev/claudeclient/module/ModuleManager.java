@@ -20,7 +20,6 @@ import dev.claudeclient.module.impl.NoHurtCam;
 import dev.claudeclient.module.impl.PlayerEsp;
 import dev.claudeclient.module.impl.ProjectileWarning;
 import dev.claudeclient.module.impl.Sprint;
-import dev.claudeclient.module.impl.Stasis;
 import dev.claudeclient.module.impl.Trajectories;
 import dev.claudeclient.module.impl.Timer;
 import dev.claudeclient.module.impl.Velocity;
@@ -58,7 +57,6 @@ public final class ModuleManager {
         register(new PlayerEsp());
         register(new ProjectileWarning());
         register(new Sprint());
-        register(new Stasis());
         register(new Trajectories());
         register(new Timer());
         register(new Velocity());
