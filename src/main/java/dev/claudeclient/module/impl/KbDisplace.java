@@ -64,7 +64,7 @@ public final class KbDisplace extends Module {
     private final BooleanSetting stayOnTarget = add(new BooleanSetting("Never leave target", false),
             "Turns only as far as the crosshair stays on the target. Safest, but barely moves anyone.");
     private final BooleanSetting resetSprint = add(new BooleanSetting("W-tap after hits", true),
-            "Lets go of W for a moment after a hit. Only the first hit of a sprint has knockback to steer.");
+            "Lets go of W for a moment after a hit. Only the first hit of a sprint has knockback to steer. Sprint Reset does it instead while that is on.");
     private final BooleanSetting silent = add(new BooleanSetting("Silent", true),
             "Only the server sees the turn. Your own screen stays still.");
 
@@ -252,7 +252,7 @@ public final class KbDisplace extends Module {
         if (attacked.hurtTime > hurtBefore) {
             if (attackedSprinting) {
                 sprintSpent = true;
-                if (resetSprint.get()) tap = 1 + random.nextInt(3);
+                if (resetSprint.get() && !SprintReset.isOn()) tap = 1 + random.nextInt(3);
             }
             attacked = decidedFor = null;
         } else if (sinceAttack++ > 10 + pingTicks()) {

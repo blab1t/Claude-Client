@@ -10,7 +10,8 @@ import java.util.Map;
 public final class ClaudeClientCorePlugin implements IFMLLoadingPlugin {
     @Override
     public String[] getASMTransformerClass() {
-        return new String[]{HurtCameraTransformer.class.getName(), PlayerPauseTransformer.class.getName()};
+        return new String[]{HurtCameraTransformer.class.getName(), PlayerPauseTransformer.class.getName(),
+                CrosshairTransformer.class.getName()};
     }
 
     @Override
