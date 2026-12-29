@@ -73,15 +73,13 @@ public final class ClaudeClient {
         }
         int key = Keyboard.getEventKey();
         if (key == Keyboard.KEY_NONE || !Keyboard.getEventKeyState() || Keyboard.isRepeatEvent()) return;
-        boolean toggled = false;
         for (Module module : modules.all()) {
-            if (module.getKey() == key) {
-                module.toggle();
-                toggled = true;
-            }
+            if (module.getKey() == key) module.toggle();
         }
-        if (toggled) configs.save();
         String config = configs.withKey(key);
-        if (config != null && configs.switchTo(config)) Toast.show("Config " + config);
+        if (config == null) return;
+        // Loading the current one again would only throw away what is not saved.
+        boolean current = config.equalsIgnoreCase(configs.getCurrent()), lost = !current && configs.hasChangedSettings();
+        if (current || configs.switchTo(config)) Toast.show("Config " + config + (lost ? ", unsaved changes are gone" : ""));
     }
 }

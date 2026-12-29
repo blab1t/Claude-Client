@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.Setting;
 import org.apache.logging.log4j.LogManager;
@@ -24,6 +25,7 @@ import java.util.Map;
 
 /**
  * Named configs in {@code configs/<name>.json}, each holding every module's state, settings and key.
+ * What the user changes only gets into the file with {@link #save} or {@link #saveTo}.
  * {@code client.json} remembers the selected config, the keys that load configs, and what the GUI keeps there.
  */
 public final class ConfigManager {
@@ -43,6 +45,8 @@ public final class ConfigManager {
     private String current = "default";
     /** Last loaded file, kept so the public client does not drop premium modules from a shared config. */
     private JsonObject loaded = new JsonObject();
+    /** Every module as it was right after loading or saving, to tell what is not saved yet. */
+    private JsonObject saved = new JsonObject();
 
     public ConfigManager(File dir, Collection<Module> modules) {
         this.configDir = dir.toPath().resolve("configs");
@@ -89,18 +93,32 @@ public final class ConfigManager {
         loaded = json;
         current = name;
         for (Module module : modules) apply(module, object(json.get(module.name)));
+        saved = modulesInto(new JsonObject());
     }
 
-    /** Saves the current config, then loads another one. */
+    /** Loads a config and remembers it for the next start. Changes that are not saved are gone. */
     public boolean switchTo(String name) {
-        save();
         return load(name) && saveState();
     }
 
-    /** Selects a new config in which everything is like on the first start. */
+    /** Whether saving would change anything in the current config. */
+    public boolean isChanged() {
+        return !modulesInto(new JsonObject()).equals(saved);
+    }
+
+    /** Like {@link #isChanged}, but modules that were only switched on or off do not count. That happens all the time. */
+    public boolean hasChangedSettings() {
+        JsonObject now = modulesInto(new JsonObject());
+        for (Module module : modules) {
+            JsonObject before = object(saved.get(module.name)), after = object(now.get(module.name));
+            if (!after.get("settings").equals(before.get("settings")) || !after.get("key").equals(before.get("key"))) return true;
+        }
+        return false;
+    }
+
+    /** Selects a new config in which everything is like on the first start. Changes that are not saved are gone. */
     public boolean create(String name) {
         if (!name.matches(NAME_PATTERN) || Files.exists(file(name))) return false;
-        save();
         use(name, new JsonObject());
         for (Module module : modules) apply(module, object(defaults.get(module.name)));
         return save();
@@ -108,19 +126,70 @@ public final class ConfigManager {
 
     /** Copies a config under a free name and returns that name, or null if it did not work. */
     public String duplicate(String name) {
-        if (name.equalsIgnoreCase(current)) save();
-        for (int i = 2; i < 100; i++) {
-            String copy = name.substring(0, Math.min(name.length(), 21)) + "-" + i;
-            if (Files.exists(file(copy))) continue;
-            try {
-                Files.copy(file(name), file(copy));
-                return copy;
-            } catch (IOException e) {
-                LOG.error("Could not copy config " + name, e);
-                return null;
-            }
+        JsonObject json = content(name);
+        return json == null ? null : add(name, json);
+    }
+
+    /** The current config as it is right now, also what is not saved yet. Others as they are in their file. */
+    private JsonObject content(String name) {
+        if (!name.equalsIgnoreCase(current)) return read(file(name));
+        JsonObject json = new JsonObject();
+        for (Map.Entry<String, JsonElement> entry : loaded.entrySet()) json.add(entry.getKey(), entry.getValue());
+        return modulesInto(json);
+    }
+
+    /** Writes a new config. When the name is taken it gets a number. */
+    private String add(String name, JsonObject json) {
+        for (int i = 1; i < 100; i++) {
+            String free = i == 1 ? name : name.substring(0, Math.min(name.length(), 21)) + "-" + i;
+            if (!Files.exists(file(free))) return write(file(free), json) ? free : null;
         }
         return null;
+    }
+
+    /** A config as text to send to someone, or null if it cannot be read. */
+    public String export(String name) {
+        JsonObject modules = content(name);
+        if (modules == null) return null;
+        JsonObject changed = new JsonObject();
+        for (Module module : this.modules) {
+            JsonObject json = withoutDefaults(object(modules.get(module.name)), object(object(defaults.get(module.name)).get("settings")));
+            if (!json.entrySet().isEmpty()) changed.add(module.name, json);
+        }
+        JsonObject json = new JsonObject();
+        json.addProperty("name", name);
+        json.add("modules", changed);
+        return ShareCode.encode(json);
+    }
+
+    /** Leaves out what loading fills in anyway, so that the text is short enough for a chat message. */
+    private static JsonObject withoutDefaults(JsonObject module, JsonObject defaults) {
+        JsonObject json = new JsonObject(), settings = new JsonObject();
+        if (module.has("enabled") && !module.get("enabled").equals(new JsonPrimitive(false))) json.add("enabled", module.get("enabled"));
+        if (module.has("key") && !module.get("key").equals(new JsonPrimitive(0))) json.add("key", module.get("key"));
+        for (Map.Entry<String, JsonElement> setting : object(module.get("settings")).entrySet()) {
+            JsonElement usual = defaults.get(setting.getKey());
+            // Unknown ones are left over from older versions.
+            if (usual != null && !usual.equals(setting.getValue())) settings.add(setting.getKey(), setting.getValue());
+        }
+        if (!settings.entrySet().isEmpty()) json.add("settings", settings);
+        return json;
+    }
+
+    /** Adds a config from {@link #export} or from the content of a config file. Never replaces one. Returns its name or null. */
+    public String importFrom(String text) {
+        JsonObject json = ShareCode.decode(text);
+        if (json == null) return null;
+        String name = "imported";
+        boolean exported = json.has("modules") && json.get("modules").isJsonObject();
+        if (exported) {
+            JsonElement given = json.get("name");
+            if (given != null && given.isJsonPrimitive() && given.getAsString().matches(NAME_PATTERN)) name = given.getAsString();
+            json = object(json.get("modules"));
+        }
+        boolean known = exported;
+        for (Module module : modules) known |= object(json.get(module.name)).has("settings");
+        return known ? add(name, json) : null;
     }
 
     public boolean rename(String from, String to) {
@@ -189,7 +258,15 @@ public final class ConfigManager {
     }
 
     public boolean save() {
-        return write(file(current), modulesInto(loaded)) && saveState();
+        return saveTo(current);
+    }
+
+    /** Overwrites a config with everything as it is now, and selects it. */
+    public boolean saveTo(String name) {
+        if (!name.matches(NAME_PATTERN) || !write(file(name), modulesInto(loaded))) return false;
+        current = name;
+        saved = modulesInto(new JsonObject());
+        return saveState();
     }
 
     private JsonObject modulesInto(JsonObject json) {
@@ -197,7 +274,8 @@ public final class ConfigManager {
         return json;
     }
 
-    private boolean saveState() {
+    /** Saves what is the same for all configs. */
+    public boolean saveState() {
         state.addProperty("config", current);
         return write(stateFile, state);
     }

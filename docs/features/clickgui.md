@@ -31,6 +31,16 @@
   each other, they are drawn closer together, and the saved layout stays as it is.
 - 2026-12-29: Texts must only show on a right-click, and modules must not have one.
   Done. Replaces the rule from 2026-12-23 that a normal click shows them too.
+- 2026-12-29: A config must only change when the user clicks save. Saving a loaded config as another one overwrites that.
+  Done: "Save to <name>" at the top of the Configs panel, orange while something is not saved. "Save here" below another
+  config overwrites it after a second click and selects it. "Undo unsaved changes" loads the saved values again.
+  Loading another config or making a new one asks first, but not when modules were only switched on or off. A config's
+  hotkey never asks, it only tells that changes are gone. Layout, colors, client settings and hotkeys of configs still
+  save on their own.
+- 2026-12-29: Configs must be easy to export and import.
+  Done: "Export to clipboard" copies a config as text, "Import config" adds the one from the clipboard. The content of a
+  config file works too. An import never replaces a config and is not loaded on its own. The text leaves out default
+  values to fit into a chat message, so a default that changes in a later version changes for the importer too.
 
 ## Requirements
 - Built first, before the cheats.

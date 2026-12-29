@@ -166,7 +166,8 @@ public final class ClickGui extends GuiScreen {
         configs.state.add("layout", layout);
         configs.state.add("theme", ConfigManager.toJson(Theme.SETTINGS));
         configs.state.add("client", ConfigManager.toJson(CLIENT));
-        configs.save();
+        configs.saveState();
+        if (configs.hasChangedSettings()) Toast.show("Config " + configs.getCurrent() + " has unsaved changes");
     }
 
     @Override

@@ -58,6 +58,7 @@ public class ConfigManagerTest {
         module.mode.set("B");
         module.flag.set(true);
         module.extraKey.set(35);
+        assertTrue(configs.save());
         assertTrue(configs.switchTo("default"));
         assertEquals(0, (int) module.extraKey.get());
         assertTrue(configs.switchTo("legit"));
@@ -82,6 +83,7 @@ public class ConfigManagerTest {
     public void newConfigsStartFromScratch() {
         module.setEnabled(true);
         module.range.set(5.0);
+        assertTrue(configs.save());
         assertTrue(configs.create("fresh"));
         assertFalse(module.isEnabled());
         assertEquals(3, module.range.get(), 0);
@@ -107,10 +109,85 @@ public class ConfigManagerTest {
         assertEquals(Arrays.asList("default-2", "default-3", "main"), configs.list());
 
         module.range.set(1.0);
+        assertTrue(configs.save());
         assertTrue(configs.switchTo("default-2"));
         assertEquals(5, module.range.get(), 0);
         assertTrue(configs.switchTo("main"));
         assertEquals(1, module.range.get(), 0);
+    }
+
+    @Test
+    public void onlySavesWhenAsked() {
+        assertFalse(configs.isChanged());
+        module.setEnabled(true);
+        assertTrue(configs.isChanged());
+        assertFalse(configs.hasChangedSettings());
+        module.range.set(5.0);
+        assertTrue(configs.hasChangedSettings());
+        assertTrue(configs.saveState());
+        assertTrue(configs.switchTo("default"));
+        assertEquals(3, module.range.get(), 0);
+        assertFalse(module.isEnabled() || configs.isChanged());
+
+        module.range.set(5.0);
+        assertTrue(configs.create("other"));
+        assertTrue(configs.switchTo("default"));
+        assertEquals(3, module.range.get(), 0);
+    }
+
+    @Test
+    public void savingOverAnotherConfigReplacesIt() {
+        module.range.set(5.0);
+        assertTrue(configs.save());
+        assertTrue(configs.create("other"));
+        module.flag.set(true);
+        assertTrue(configs.save());
+
+        assertTrue(configs.switchTo("default"));
+        module.setKey(19);
+        assertTrue(configs.saveTo("other"));
+        assertEquals("other", configs.getCurrent());
+        assertFalse(configs.isChanged());
+        assertEquals(Arrays.asList("default", "other"), configs.list());
+        assertTrue(configs.switchTo("default"));
+        assertEquals(0, module.getKey());
+        assertTrue(configs.switchTo("other"));
+        assertEquals(5, module.range.get(), 0);
+        assertFalse(module.flag.get());
+        assertEquals(19, module.getKey());
+        assertFalse(configs.saveTo("../evil"));
+    }
+
+    @Test
+    public void exportsAndImports() throws Exception {
+        module.range.set(5.0);
+        module.setEnabled(true);
+        // Not saved yet, but what gets sent is what the player sees.
+        String code = configs.export("default");
+        assertTrue(configs.switchTo("default"));
+        assertEquals("default-2", configs.importFrom("try this:\n" + code.substring(0, 40) + "\n" + code.substring(40) + "\n"));
+        assertEquals("default", configs.getCurrent());
+        assertEquals(3, module.range.get(), 0);
+        assertTrue(configs.switchTo("default-2"));
+        assertEquals(5, module.range.get(), 0);
+        assertTrue(module.isEnabled());
+        assertEquals("imported", configs.importFrom(new String(Files.readAllBytes(file("default.json").toPath()), "UTF-8")));
+
+        int count = configs.list().size();
+        StringBuilder zeros = new StringBuilder("{\"a\":\"");
+        for (int i = 0; i < 1 << 21; i++) zeros.append('0');
+        java.io.ByteArrayOutputStream bomb = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.DeflaterOutputStream out = new java.util.zip.DeflaterOutputStream(bomb)) {
+            out.write(zeros.append("\"}").toString().getBytes("UTF-8"));
+        }
+        String big = "ClaudeClient:" + java.util.Base64.getUrlEncoder().encodeToString(bomb.toByteArray());
+        for (String bad : new String[]{null, "", "hello", "{}", "[]", "{\"Fake\":1}", "{\"modules\":3}", "ClaudeClient:", "ClaudeClient:abc", code.substring(0, code.length() / 2), big}) {
+            assertNull(configs.importFrom(bad));
+        }
+        assertEquals(count, configs.list().size());
+        assertEquals("imported-2", configs.importFrom("{\"name\":\"../evil\",\"modules\":{\"Fake\":{\"settings\":{\"Range\":99}}}}"));
+        assertTrue(configs.switchTo("imported-2"));
+        assertEquals(6, module.range.get(), 0);
     }
 
     @Test
