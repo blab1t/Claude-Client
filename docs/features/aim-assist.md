@@ -33,6 +33,9 @@
   down. "Speed" goes up to 15, which is twice as fast as 10. In the real game 15 leaves no
   time to speed up, a turn of 40° takes 50 ms. Up to 10 it starts softly.
   Mistake to avoid: "Up and down %" also shrank that straying. It only counts for the help up and down now.
+- 2026-12-29: Headflicks should be humanized even more, by overaiming more.
+  Done: "Flick overaim %", "Flick overaim by %" and "Flick from (degrees)". Big turns use these instead of the normal
+  overaim settings, and also miss more above or below.
 
 ## Requirements
 - Must feel human, for example by overaiming now and then and correcting it.

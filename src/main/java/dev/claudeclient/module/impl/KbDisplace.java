@@ -103,12 +103,15 @@ public final class KbDisplace extends Module {
         instance = this;
     }
 
+    /** For a module that has to come after everything else that adds clicks or holds them back. */
+    static Runnable afterClicks = () -> { };
+
     /** Last, so that clicks queued by other modules in this tick are included. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onTickStart(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
         handleClicks();
-        AttributeSwap.afterClicks();
+        afterClicks.run();
     }
 
     static boolean isOn() {

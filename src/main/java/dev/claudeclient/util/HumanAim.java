@@ -18,6 +18,8 @@ public final class HumanAim {
     public double reaction = 130;
     /** Share of the pushes that go too far, and how far on average, as a share of the distance. */
     public double overaimChance = 0.2, overaimBy = 0.15;
+    /** Same for flicks, which are turns of about this many degrees or more. */
+    public double flickFrom = 30, flickChance = 0.2, flickBy = 0.15;
     /** Trembling of the hand. 1 is natural. */
     public double shake = 0.5;
     /** How far a push strays from the straight line. 1 is natural. */
@@ -99,10 +101,15 @@ public final class HumanAim {
         start = now;
         // Mostly about the same, now and then clearly later.
         attention = Math.exp(random.nextGaussian() * 0.5);
-        overaims = distance > 3 && random.nextDouble() < overaimChance;
-        double share = overaims ? 1 + overaimBy * (0.5 + random.nextDouble())
+        // No exact limit, or turns just above it would look different from those just below.
+        boolean flick = distance > flickFrom * (0.8 + 0.4 * random.nextDouble());
+        overaims = distance > 3 && random.nextDouble() < (flick ? flickChance : overaimChance);
+        // Nobody goes twice as far too far just because the turn was twice as long, so it stops growing at 60 degrees.
+        double tooFar = flick ? flickBy * Math.min(1, 60 / distance) : overaimBy;
+        double share = overaims ? 1 + tooFar * (0.5 + random.nextDouble())
                 : strength * Math.max(0.7, Math.min(1.04, 0.93 + random.nextGaussian() * 0.06));
-        double slant = random.nextGaussian() * 0.05;
+        // A flick that goes too far also ends more above or below.
+        double slant = random.nextGaussian() * (flick && overaims ? 0.05 + tooFar * 0.3 : 0.05);
         pushYaw = (leftYaw - leftPitch * slant) * share;
         pushPitch = (leftPitch + leftYaw * slant) * share;
         // Longer turns take more time, but far less than proportionally (Fitts's law).

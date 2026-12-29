@@ -50,6 +50,12 @@ public final class AimAssist extends Module {
             "How often a movement goes too far and has to be corrected.");
     private final NumberSetting overaimBy = add(new NumberSetting("Overaim by %", 15, 5, 60, 5),
             "How much too far it goes then, on average.");
+    private final NumberSetting flickOveraim = add(new NumberSetting("Flick overaim %", 45, 0, 100, 5),
+            "How often a big, quick turn goes too far. Counts instead of Overaim % for those.");
+    private final NumberSetting flickOveraimBy = add(new NumberSetting("Flick overaim by %", 25, 5, 80, 5),
+            "How much too far flicks go then, on average. It also misses up or down a bit more. Stops growing at turns of 60 degrees.");
+    private final NumberSetting flickFrom = add(new NumberSetting("Flick from (degrees)", 30, 10, 120, 5),
+            "From about how far a turn counts as a flick. Varies every time.");
     private final NumberSetting shake = add(new NumberSetting("Shake %", 50, 0, 200, 10),
             "How much the hand trembles. 100 is natural.");
     private final NumberSetting curve = add(new NumberSetting("Curve %", 100, 0, 300, 10),
@@ -148,6 +154,9 @@ public final class AimAssist extends Module {
         aim.reaction = reaction.get();
         aim.overaimChance = overaim.get() / 100;
         aim.overaimBy = overaimBy.get() / 100;
+        aim.flickChance = flickOveraim.get() / 100;
+        aim.flickBy = flickOveraimBy.get() / 100;
+        aim.flickFrom = flickFrom.get();
         aim.shake = shake.get() / 100;
         aim.curve = curve.get() / 100;
         aim.slowStart = slowStart.get() / 100;

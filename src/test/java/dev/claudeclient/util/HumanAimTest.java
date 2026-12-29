@@ -134,6 +134,36 @@ public class HumanAimTest {
         assertTrue(times[0] > times[1] && times[1] > times[2]);
     }
 
+    /** How far a turn goes too far on average, and how often, with flicks that always or never do. */
+    private static double tooFar(double turn, double flickChance) {
+        double total = 0;
+        for (int seed = 0; seed < 300; seed++) {
+            HumanAim aim = aim(seed);
+            aim.overaimChance = aim.reaction = aim.shake = 0;
+            aim.flickChance = flickChance;
+            aim.flickBy = 0.25;
+            double now = 1000, yaw = 0, furthest = 0;
+            aim.notice(now);
+            for (int i = 0; i < 360; i++, now += FRAME) {
+                aim.move(now, yaw, 0, turn, 0, false);
+                yaw += aim.yaw;
+                furthest = Math.max(furthest, yaw);
+            }
+            assertEquals("corrects it", turn, yaw, 1.5);
+            total += Math.max(0, furthest - turn);
+        }
+        return total / 300;
+    }
+
+    @Test
+    public void onlyFlicksOveraimMore() {
+        double small = tooFar(15, 1), never = tooFar(60, 0), flick = tooFar(60, 1), huge = tooFar(150, 1);
+        System.out.printf("aim: too far by %.1f at 15 degrees, %.1f at 60, %.1f at 150, %.1f without flick overaim%n", small, flick, huge, never);
+        assertTrue(small < 1 && never < 3);
+        assertEquals(15, flick, 3);
+        assertEquals("does not keep growing", flick, huge, 4);
+    }
+
     @Test
     public void rests() {
         HumanAim aim = aim(1);
