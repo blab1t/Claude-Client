@@ -3,12 +3,19 @@ package dev.claudeclient.module.impl;
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.util.Input;
 import dev.claudeclient.util.Look;
 import dev.claudeclient.util.SneakTiming;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockContainer;
+import net.minecraft.block.BlockFalling;
+import net.minecraft.block.BlockTNT;
+import net.minecraft.block.BlockWorkbench;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -17,6 +24,8 @@ import java.util.Random;
 
 /** Only presses sneak. Aiming and placing stay with the player, so there are no fake rotations to detect. */
 public final class BridgeAssist extends Module {
+    private static final String ON_DEPLETION = "On depletion";
+
     private final NumberSetting maxEdge = add(new NumberSetting("Edge variation", 0.12, 0.02, 0.25, 0.01),
             "How early it may sneak, in blocks before the edge. Different for every block.");
     private final NumberSetting minRelease = add(new NumberSetting("Min sneak release (ms)", 40, 0, 400, 5),
@@ -39,6 +48,16 @@ public final class BridgeAssist extends Module {
             "Diagonally, waits for the corner of the block and sneaks once there instead of once per edge.");
     private final BooleanSetting onJump = add(new BooleanSetting("Sneak on jump", false),
             "Also sneaks in the air when you jump near an edge, so you do not walk off after landing.");
+    private final NumberSetting minAir = add(new NumberSetting("Min jump sneak (ms)", 500, 50, 800, 10),
+            "The shortest it sneaks during a jump. It lets go in the air when the time is up.");
+    private final NumberSetting maxAir = add(new NumberSetting("Max jump sneak (ms)", 700, 50, 800, 10),
+            "The longest it sneaks during a jump. A normal jump takes 600 ms, and after landing the usual times count.");
+    private final ModeSetting nextSlot = add(new ModeSetting("Next blocks", ON_DEPLETION, "Never", ON_DEPLETION),
+            "On depletion switches to the next slot with blocks when the ones in your hand are used up.");
+    private final NumberSetting minSwitch = add(new NumberSetting("Min switch delay (ms)", 50, 0, 500, 10),
+            "The shortest wait before it switches to the next blocks.");
+    private final NumberSetting maxSwitch = add(new NumberSetting("Max switch delay (ms)", 150, 0, 500, 10),
+            "The longest wait before it switches to the next blocks.");
 
     private final Random random = new Random();
     private boolean sneaking;
@@ -49,25 +68,39 @@ public final class BridgeAssist extends Module {
     private int releaseIn = -1;
     /** Ticks since the feet left the ground, and after how many to sneak. Rolled again for every jump. */
     private int inAir, airDelay;
+    /** Ticks it still sneaks in this jump, or -1 before it started. */
+    private int airLeft;
+    private final SneakTiming airTiming = new SneakTiming(random), switchTiming = new SneakTiming(random);
+    /** The slot that had blocks in the last tick, or -1. */
+    private int blockSlot = -1;
+    /** Ticks until it takes the next blocks, or -1. */
+    private int switchIn = -1;
 
     public BridgeAssist() {
         super("BridgeAssist", Category.PLAYER, "Sneaks at block edges while you bridge.");
+        minAir.showWhen(onJump::get);
+        maxAir.showWhen(onJump::get);
+        minSwitch.showWhen(() -> nextSlot.is(ON_DEPLETION));
+        maxSwitch.showWhen(() -> nextSlot.is(ON_DEPLETION));
     }
 
     /** After this tick's keys and clicks and before its movement, so a block placed right now already counts. */
     @SubscribeEvent
     public void onTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.START || event.player != mc.thePlayer) return;
+        watchBlocks();
         if (mc.currentScreen != null || !isBridging()) {
             release();
             return;
         }
         if (mc.thePlayer.onGround) inAir = 0;
-        if (mc.thePlayer.onGround ? needsSneak() : onJump.get() && sneaksInAir()) {
+        boolean jumpSneak = !mc.thePlayer.onGround && onJump.get();
+        if (mc.thePlayer.onGround ? needsSneak() : jumpSneak && sneaksInAir()) {
             sneaking = true;
             releaseIn = -1;
         } else if (sneaking && releaseIn < 0) {
-            releaseIn = timing.next(minRelease.get(), maxRelease.get(), lingerChance.get(), minLinger.get(), maxLinger.get());
+            // In a jump the time has its own settings and is up already.
+            releaseIn = jumpSneak ? 0 : timing.next(minRelease.get(), maxRelease.get(), lingerChance.get(), minLinger.get(), maxLinger.get());
         }
         if (sneaking && releaseIn >= 0 && releaseIn-- == 0) {
             sneaking = false;
@@ -77,10 +110,60 @@ public final class BridgeAssist extends Module {
         Input.hold(sneak, sneaking || Input.isHeld(sneak));
     }
 
+    /** Takes the next blocks a moment after the last one in the hand is gone. */
+    private void watchBlocks() {
+        int slot = mc.thePlayer.inventory.currentItem;
+        boolean holdsBlocks = holdsBlocks();
+        if (blockSlot != slot || holdsBlocks || nextSlot.is("Never") || mc.currentScreen != null || !looksLikeBridging()) {
+            switchIn = -1;
+            blockSlot = holdsBlocks ? slot : -1;
+            return;
+        }
+        // Something else in the hand means that the player moved items around.
+        if (mc.thePlayer.getHeldItem() != null) {
+            blockSlot = switchIn = -1;
+            return;
+        }
+        int next = nextBlocks(slot);
+        if (next < 0) {
+            blockSlot = switchIn = -1;
+            return;
+        }
+        if (switchIn < 0) switchIn = switchTiming.next(minSwitch.get(), maxSwitch.get(), 0, 0, 0);
+        if (switchIn-- > 0) return;
+        mc.thePlayer.inventory.currentItem = blockSlot = next;
+        switchIn = -1;
+    }
+
+    /** The closest slot to the right with blocks to walk on, starting over at the left. */
+    private static int nextBlocks(int from) {
+        for (int i = 1; i < 9; i++) {
+            ItemStack stack = mc.thePlayer.inventory.mainInventory[(from + i) % 9];
+            if (stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemBlock && isForBridges(((ItemBlock) stack.getItem()).getBlock())) return (from + i) % 9;
+        }
+        return -1;
+    }
+
+    /** Glass counts, although the game does not call it a full block. Nothing that falls, explodes or opens. */
+    private static boolean isForBridges(Block block) {
+        if (block instanceof BlockContainer || block instanceof BlockFalling || block instanceof BlockTNT || block instanceof BlockWorkbench) return false;
+        block.setBlockBoundsForItemRender();
+        return block.getMaterial().blocksMovement() && block.getBlockBoundsMinX() == 0 && block.getBlockBoundsMaxX() == 1
+                && block.getBlockBoundsMinZ() == 0 && block.getBlockBoundsMaxZ() == 1 && block.getBlockBoundsMinY() == 0 && block.getBlockBoundsMaxY() == 1;
+    }
+
+    private static boolean holdsBlocks() {
+        return mc.thePlayer.getHeldItem() != null && mc.thePlayer.getHeldItem().getItem() instanceof ItemBlock;
+    }
+
+    /** While it waits for the next blocks, the empty hand does not count. */
     private boolean isBridging() {
+        return looksLikeBridging() && (!blocksOnly.get() || switchIn >= 0 || holdsBlocks());
+    }
+
+    private boolean looksLikeBridging() {
         if (mc.thePlayer.capabilities.isFlying || mc.thePlayer.rotationPitch < minPitch.get()) return false;
-        if (backwardsOnly.get() && !Input.isHeld(mc.gameSettings.keyBindBack)) return false;
-        return !blocksOnly.get() || mc.thePlayer.getHeldItem() != null && mc.thePlayer.getHeldItem().getItem() instanceof ItemBlock;
+        return !backwardsOnly.get() || Input.isHeld(mc.gameSettings.keyBindBack);
     }
 
     private boolean needsSneak() {
@@ -100,11 +183,17 @@ public final class BridgeAssist extends Module {
         return isOpen(cornerAhead && !atCorner ? 0.02 : edge, stepX, stepZ);
     }
 
-    /** A moment after leaving the ground, and only with an edge close enough to land on. */
+    /** A moment after leaving the ground, only with an edge close enough to land on, and only for the chosen time. */
     private boolean sneaksInAir() {
-        if (inAir++ == 0) airDelay = random.nextInt(5);
+        if (inAir++ == 0) {
+            airDelay = random.nextInt(5);
+            airLeft = -1;
+        }
         double[] way = Look.walkingDirection();
-        return sneaking || inAir > airDelay && isOpen(3, 0, way[0], way[1]);
+        if (airLeft < 0 && (sneaking || inAir > airDelay && isOpen(3, 0, way[0], way[1]))) {
+            airLeft = Math.max(1, airTiming.next(minAir.get(), maxAir.get(), 0, 0, 0));
+        }
+        return airLeft > 0 && airLeft-- > 0;
     }
 
     /** Whether nothing would be under the feet after moving that far. The margin makes the feet smaller. */
@@ -130,5 +219,6 @@ public final class BridgeAssist extends Module {
     @Override
     protected void onDisable() {
         release();
+        blockSlot = switchIn = -1;
     }
 }

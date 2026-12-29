@@ -17,6 +17,10 @@
   Cause: it added 80 to 300 ms. The normal times were almost always 2 or 3 ticks, since keys only count once per tick.
   Done: "Min too long (ms)" and "Max too long (ms)", 30 to 100 by default. `SneakTiming` spreads the normal times over
   1 to 4 ticks at the new defaults of 40 to 190 ms, and now and then 0.
+- 2026-12-29: Wants the next slot when the blocks are used up, as a setting: never or on depletion.
+  Done: "Next blocks" with a random delay. It keeps sneaking while it waits, since the empty hand would end the bridging.
+- 2026-12-29: Wants to choose how long it sneaks during a jump.
+  Done: "Min jump sneak (ms)" and "Max jump sneak (ms)". Lets go in the air when the time is up.
 
 ## Requirements
 - Start with something basic, details were left to us.
