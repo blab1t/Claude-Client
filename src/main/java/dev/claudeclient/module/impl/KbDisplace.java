@@ -284,7 +284,7 @@ public final class KbDisplace extends Module {
     private double planTurn() {
         // A sprint jump goes where the server's view points, so a turn in that tick would throw the player off to the side.
         if (untilNext > 0 || flick.isTurningBack() || knockbackLevel() == 0 || Look.jumpsNow() || Velocity.needsHit()) return 0;
-        EntityLivingBase target = targetAhead();
+        EntityLivingBase target = targetAhead(true);
         // Hits only count again once the target has stopped flashing; with a high ping, a bit earlier on this side.
         if (target == null) return 0;
         if (decidedFor != target) {
@@ -298,8 +298,8 @@ public final class KbDisplace extends Module {
         return Look.snap(chooseTurn(target));
     }
 
-    /** The closest enemy or mob under the crosshair, or null. Blocks in front hide it, teammates do not. */
-    static EntityLivingBase targetAhead() {
+    /** The closest enemy, or mob when those count too, under the crosshair, or null. Blocks in front hide it, teammates do not. */
+    static EntityLivingBase targetAhead(boolean mobs) {
         double reach = reach();
         Vec3 eyes = mc.thePlayer.getPositionEyes(1f), way = Look.direction(mc.thePlayer.rotationYaw, mc.thePlayer.rotationPitch);
         Vec3 end = eyes.addVector(way.xCoord * reach, way.yCoord * reach, way.zCoord * reach);
@@ -309,7 +309,7 @@ public final class KbDisplace extends Module {
         AxisAlignedBB area = mc.thePlayer.getEntityBoundingBox().expand(reach, reach, reach);
         for (EntityLivingBase entity : mc.theWorld.getEntitiesWithinAABB(EntityLivingBase.class, area)) {
             // The server ignores hits from 6 blocks on, which only creative players can reach.
-            if (!Players.isTarget(entity, true) || mc.thePlayer.getDistanceSqToEntity(entity) >= 36) continue;
+            if (!Players.isTarget(entity, mobs) || mc.thePlayer.getDistanceSqToEntity(entity) >= 36) continue;
             AxisAlignedBB box = entity.getEntityBoundingBox().expand(0.1, 0.1, 0.1);
             MovingObjectPosition hit = box.calculateIntercept(eyes, end);
             if (hit == null && !box.isVecInside(eyes)) continue;

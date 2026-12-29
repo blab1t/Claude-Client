@@ -11,6 +11,8 @@ import dev.claudeclient.module.impl.EnemyArrows;
 import dev.claudeclient.module.impl.FastPlace;
 import dev.claudeclient.module.impl.FastMine;
 import dev.claudeclient.module.impl.Fullbright;
+import dev.claudeclient.module.impl.GhostHand;
+import dev.claudeclient.module.impl.HitSelect;
 import dev.claudeclient.module.impl.Hud;
 import dev.claudeclient.module.impl.ItemEsp;
 import dev.claudeclient.module.impl.KbDelay;
@@ -50,6 +52,8 @@ public final class ModuleManager {
         register(new FastPlace());
         register(new FastMine());
         register(new Fullbright());
+        register(new GhostHand());
+        register(new HitSelect());
         register(new Hud());
         register(new ItemEsp());
         register(new KbDelay());
