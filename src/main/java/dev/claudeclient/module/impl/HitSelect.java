@@ -24,16 +24,16 @@ public final class HitSelect extends Module {
     /** Ticks without anyone in front after which the waiting starts over. */
     private static final int LOST = 20;
 
-    private final ModeSetting mode = add(new ModeSetting("Mode", USEFUL, USEFUL, SECOND, CRITICALS),
-            "Useful hits skips clicks while the enemy still flashes red and takes no damage. Hit second also lets them start the exchange, so that you hit back. Criticals also skips clicks while a jump takes you up.");
+    private final ModeSetting mode = add(new ModeSetting("Mode", SECOND, SECOND, USEFUL, CRITICALS),
+            "Hit second lets the enemy start the exchange, so that you hit back. Useful hits only skips clicks while they still flash red and take no damage, which the others do too. Criticals also skips clicks while a jump takes you up.");
     private final NumberSetting chance = add(new NumberSetting("Chance %", 85, 5, 100, 5),
             "For how many of your hits it picks the moment. The others are left as you click them.");
     private final NumberSetting letThrough = add(new NumberSetting("Let through %", 15, 0, 100, 5),
             "How many of the bad clicks happen anyway. With 0 you never hit a flashing enemy, which looks like a machine.");
-    private final NumberSetting minWait = add(new NumberSetting("Min wait (ms)", 250, 0, 1500, 25),
-            "If the enemy does not start, you do after this time at the earliest.");
-    private final NumberSetting maxWait = add(new NumberSetting("Max wait (ms)", 500, 0, 1500, 25),
-            "The longest you wait for the enemy to start.");
+    private final NumberSetting wait = add(new NumberSetting("Wait for hit (ms)", 400, 0, 2000, 50),
+            "How long you wait for the enemy to hit first. If they do not, you start. 50 ms are one tick.");
+    private final NumberSetting variation = add(new NumberSetting("Wait variation %", 25, 0, 100, 5),
+            "How much longer or shorter each wait is. With 0 it is always the same, which looks like a machine.");
     private final BooleanSetting mobs = add(new BooleanSetting("Also mobs", true),
             "Picks the moment for zombies and other mobs too, not only for players.");
 
@@ -48,8 +48,8 @@ public final class HitSelect extends Module {
 
     public HitSelect() {
         super("HitSelect", Category.COMBAT, "Skips clicks that would hit at a bad moment.");
-        minWait.showWhen(() -> mode.is(SECOND));
-        maxWait.showWhen(() -> mode.is(SECOND));
+        wait.showWhen(() -> mode.is(SECOND));
+        variation.showWhen(() -> mode.is(SECOND));
     }
 
     /** After AutoClicker has clicked, and before KB Displace and others work with the click. */
@@ -94,7 +94,8 @@ public final class HitSelect extends Module {
             targetHurt = target.hurtTime;
         }
         if (ahead == null || exchange > 0) return;
-        if (waited++ == 0) longest = waits.next(minWait.get(), maxWait.get(), 0, 0, 0);
+        double spread = wait.get() * variation.get() / 100;
+        if (waited++ == 0) longest = waits.next(wait.get() - spread, wait.get() + spread, 0, 0, 0);
     }
 
     private void roll() {

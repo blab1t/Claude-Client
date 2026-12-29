@@ -26,6 +26,11 @@
   Done: the menu has a `MovementInput` of its own and puts the old one back when it closes.
 - 2026-12-23: Configs need hotkeys.
   Done: "Key" below each config's actions. Loading one that way shows its name at the top of the screen.
+- 2026-12-29: The size of the menu must be adjustable.
+  Done: "Menu size %" in the Client panel. It applies when the slider is let go. When the panels no longer fit next to
+  each other, they are drawn closer together, and the saved layout stays as it is.
+- 2026-12-29: Texts must only show on a right-click, and modules must not have one.
+  Done. Replaces the rule from 2026-12-23 that a normal click shows them too.
 
 ## Requirements
 - Built first, before the cheats.

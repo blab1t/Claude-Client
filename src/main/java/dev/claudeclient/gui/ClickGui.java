@@ -8,6 +8,7 @@ import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.module.ModuleManager;
 import dev.claudeclient.setting.BooleanSetting;
+import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.setting.Setting;
 import dev.claudeclient.update.Updater;
 import dev.claudeclient.util.Input;
@@ -28,11 +29,13 @@ import java.util.List;
 public final class ClickGui extends GuiScreen {
     private static final float GAP = Panel.GAP, WHEEL_STEP = 34;
     private static final BooleanSetting walk = new BooleanSetting("Walk in this menu", true);
+    private static final NumberSetting size = new NumberSetting("Menu size %", 100, 60, 160, 5);
     /** Settings that are the same for all configs. */
-    private static final List<Setting<?>> CLIENT = Arrays.asList(walk, Updater.enabled);
+    private static final List<Setting<?>> CLIENT = Arrays.asList(size, walk, Updater.enabled);
 
     static {
         walk.setDescription("Your keys for walking, jumping and sneaking keep working while this menu is open.");
+        size.setDescription("How big this menu is. It changes when you let go of the slider.");
     }
 
     private final ConfigManager configs;
@@ -41,6 +44,8 @@ public final class ClickGui extends GuiScreen {
     final List<Panel> panels = new ArrayList<>();
     private final Render2D ui = new Render2D();
     private boolean placed;
+    /** How much closer together the panels are than the user put them, so that all of them fit next to each other. */
+    private float squeeze = 1;
 
     /** Walks like vanilla. Other mods change vanilla's class so that nobody moves while a screen is open. */
     private final MovementInput walking = new MovementInput() {
@@ -85,15 +90,23 @@ public final class ClickGui extends GuiScreen {
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
         configWidgets.refresh();
+        ui.zoom = size.get().floatValue() / 100;
         ui.updateScale();
         if (!placed) {
             placePanels();
             placed = true;
         }
-        // Keep every header reachable after a resize.
+        fitPanels();
+    }
+
+    /** Keeps every header reachable, whatever size the window and the menu have. */
+    private void fitPanels() {
+        float right = 1;
+        for (Panel panel : panels) right = Math.max(right, panel.wantedX);
+        squeeze = Math.min(1, Math.max(0, screenWidth() - Panel.WIDTH) / right);
         for (Panel panel : panels) {
-            panel.x = Math.max(0, Math.min(panel.x, screenWidth() - Panel.WIDTH));
-            panel.y = Math.max(0, Math.min(panel.y, screenHeight() - Panel.HEADER));
+            panel.x = Math.max(0, panel.wantedX * squeeze);
+            panel.y = Math.max(0, Math.min(panel.wantedY, screenHeight() - Panel.HEADER));
         }
     }
 
@@ -113,6 +126,10 @@ public final class ClickGui extends GuiScreen {
                 panel.y = y;
             }
             placed.add(panel);
+        }
+        for (Panel panel : panels) {
+            panel.wantedX = panel.x;
+            panel.wantedY = panel.y;
         }
     }
 
@@ -141,8 +158,8 @@ public final class ClickGui extends GuiScreen {
         JsonObject layout = new JsonObject();
         for (Panel panel : panels) {
             JsonObject json = new JsonObject();
-            json.addProperty("x", panel.x);
-            json.addProperty("y", panel.y);
+            json.addProperty("x", panel.wantedX);
+            json.addProperty("y", panel.wantedY);
             json.addProperty("open", panel.open);
             layout.add(panel.title, json);
         }
@@ -171,11 +188,20 @@ public final class ClickGui extends GuiScreen {
     @Override
     public void drawScreen(int ignoredX, int ignoredY, float partialTicks) {
         drawRect(0, 0, width, height, Theme.BACKDROP);
+        float zoom = size.get().floatValue() / 100;
+        // Not while the slider is dragged, or it would move away under the mouse.
+        if (held == null && ui.zoom != zoom) {
+            ui.zoom = zoom;
+            ui.updateScale();
+            fitPanels();
+        }
         ui.begin();
         float mouseX = mouseX(), mouseY = mouseY();
         if (moving != null) {
             moving.x = mouseX - grabX;
             moving.y = mouseY - grabY;
+            moving.wantedX = squeeze > 0 ? moving.x / squeeze : moving.x;
+            moving.wantedY = moving.y;
         }
         if (held != null) held.drag(mouseX, mouseY);
 

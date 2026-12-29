@@ -1,6 +1,6 @@
 package dev.claudeclient.gui;
 
-/** Adds a small text below a control. Using the control opens it, a right-click opens or closes it. Only one is open at a time. */
+/** Adds a small text below a control. A right-click opens or closes it. Only one is open at a time. */
 class Explained extends Widget {
     private static final float INDENT = 9;
     private static Explained current;
@@ -44,7 +44,6 @@ class Explained extends Widget {
             current = onControl && current != this ? this : null;
             return null;
         }
-        current = onControl ? this : null;
         return onControl ? control.click(mouseX, mouseY, button) : null;
     }
 }

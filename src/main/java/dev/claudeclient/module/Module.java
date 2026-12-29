@@ -39,7 +39,7 @@ public abstract class Module {
         return setting;
     }
 
-    /** @param description a short sentence the GUI shows when the setting is clicked */
+    /** @param description a short sentence the GUI shows when the setting is right-clicked */
     protected final <S extends Setting<?>> S add(S setting, String description) {
         setting.setDescription(description);
         return add(setting);

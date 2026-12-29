@@ -11,7 +11,7 @@ public final class ClaudeClientCorePlugin implements IFMLLoadingPlugin {
     @Override
     public String[] getASMTransformerClass() {
         return new String[]{HurtCameraTransformer.class.getName(), PlayerPauseTransformer.class.getName(),
-                CrosshairTransformer.class.getName()};
+                CrosshairTransformer.class.getName(), EntityBorderTransformer.class.getName()};
     }
 
     @Override

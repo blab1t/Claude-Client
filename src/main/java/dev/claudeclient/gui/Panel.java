@@ -10,6 +10,8 @@ final class Panel {
     final String title;
     final List<Widget> widgets;
     float x, y;
+    /** Where the user put it. It may be drawn elsewhere to fit on the screen. */
+    float wantedX, wantedY;
     boolean open = true;
     private float shown = 1;
     /** Height the list may take up before it would leave the screen. */

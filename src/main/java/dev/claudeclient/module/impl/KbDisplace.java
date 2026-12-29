@@ -310,7 +310,8 @@ public final class KbDisplace extends Module {
         for (EntityLivingBase entity : mc.theWorld.getEntitiesWithinAABB(EntityLivingBase.class, area)) {
             // The server ignores hits from 6 blocks on, which only creative players can reach.
             if (!Players.isTarget(entity, mobs) || mc.thePlayer.getDistanceSqToEntity(entity) >= 36) continue;
-            AxisAlignedBB box = entity.getEntityBoundingBox().expand(0.1, 0.1, 0.1);
+            double border = entity.getCollisionBorderSize();
+            AxisAlignedBB box = entity.getEntityBoundingBox().expand(border, border, border);
             MovingObjectPosition hit = box.calculateIntercept(eyes, end);
             if (hit == null && !box.isVecInside(eyes)) continue;
             double distance = hit == null ? 0 : eyes.distanceTo(hit.hitVec);

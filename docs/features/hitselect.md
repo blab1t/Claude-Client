@@ -1,13 +1,14 @@
 # HitSelect
 
 ## Liked
-- (nothing yet)
+- 2026-12-29: "Hit second" is what hit select means. It is the default.
 
 ## Wanted changed
-- (nothing yet)
+- 2026-12-29: One slider for how long to wait for the enemy's hit. Done: "Wait for hit (ms)" with a variation, instead of
+  a shortest and a longest wait.
 
 ## Requirements
-- 2026-12-29: Added on request, without details. The modes are a first suggestion.
+- 2026-12-29: Added on request. The other modes are extras.
 - Clicks must not become too regular: "Chance %" and "Let through %" keep some bad hits in.
 
 ## How it works
