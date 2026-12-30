@@ -5,10 +5,14 @@ import com.google.gson.JsonPrimitive;
 import net.minecraftforge.fml.common.gameevent.InputEvent;
 import org.lwjgl.input.Keyboard;
 
-/** A key of its own for one part of a module, as an LWJGL key code. 0 is none, which is the default. */
+/** A key of its own for one part of a module, as an LWJGL key code. 0 is none. */
 public final class KeySetting extends Setting<Integer> {
     public KeySetting(String name) {
-        super(name, 0);
+        this(name, 0);
+    }
+
+    public KeySetting(String name, int defaultKey) {
+        super(name, defaultKey);
     }
 
     /** Whether this event is the moment the key goes down. */

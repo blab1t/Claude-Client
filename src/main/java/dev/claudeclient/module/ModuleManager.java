@@ -10,6 +10,7 @@ import dev.claudeclient.module.impl.BridgeAssist;
 import dev.claudeclient.module.impl.EnemyArrows;
 import dev.claudeclient.module.impl.FastPlace;
 import dev.claudeclient.module.impl.FastMine;
+import dev.claudeclient.module.impl.Freelook;
 import dev.claudeclient.module.impl.Fullbright;
 import dev.claudeclient.module.impl.GhostHand;
 import dev.claudeclient.module.impl.HitSelect;
@@ -52,6 +53,7 @@ public final class ModuleManager {
         register(new EnemyArrows());
         register(new FastPlace());
         register(new FastMine());
+        register(new Freelook());
         register(new Fullbright());
         register(new GhostHand());
         register(new HitSelect());
