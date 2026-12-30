@@ -117,7 +117,7 @@ public final class ClaudeClient {
             for (Setting<?> setting : module.getSettings()) {
                 if (module.isActive() && setting instanceof KeySetting && ((KeySetting) setting).get() == key) ((KeySetting) setting).press();
             }
-            if (module.getKey() == key) module.toggle();
+            if (module.getKey() == key) module.keyPressed();
         }
         String config = configs.withKey(key);
         if (config == null) return;

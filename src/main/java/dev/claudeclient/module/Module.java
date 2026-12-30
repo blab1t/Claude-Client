@@ -26,7 +26,7 @@ public abstract class Module {
     public final BooleanSetting showInHud = add(new BooleanSetting("Show in HUD", true), "Shows this module in the list on your screen.");
     private boolean enabled;
     private boolean active;
-    private int key;
+    private int key = defaultKey();
 
     protected Module(String name, Category category, String description) {
         this.name = name;
@@ -47,6 +47,14 @@ public abstract class Module {
 
     /** Short value shown behind the name in the HUD, or null for none. */
     public String info() { return null; }
+
+    /** The key for everyone who has not chosen one, 0 for none. */
+    public int defaultKey() { return 0; }
+
+    /** What the module's key does in the game. */
+    public void keyPressed() {
+        toggle();
+    }
 
     /** Runs when the module becomes active. The player and world exist. */
     protected void onEnable() {}

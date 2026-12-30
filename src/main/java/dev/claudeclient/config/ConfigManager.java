@@ -153,7 +153,7 @@ public final class ConfigManager {
         if (modules == null) return null;
         JsonObject changed = new JsonObject();
         for (Module module : this.modules) {
-            JsonObject json = withoutDefaults(object(modules.get(module.name)), object(object(defaults.get(module.name)).get("settings")));
+            JsonObject json = withoutDefaults(object(modules.get(module.name)), object(defaults.get(module.name)));
             if (!json.entrySet().isEmpty()) changed.add(module.name, json);
         }
         JsonObject json = new JsonObject();
@@ -166,9 +166,9 @@ public final class ConfigManager {
     private static JsonObject withoutDefaults(JsonObject module, JsonObject defaults) {
         JsonObject json = new JsonObject(), settings = new JsonObject();
         if (module.has("enabled") && !module.get("enabled").equals(new JsonPrimitive(false))) json.add("enabled", module.get("enabled"));
-        if (module.has("key") && !module.get("key").equals(new JsonPrimitive(0))) json.add("key", module.get("key"));
+        if (module.has("key") && !module.get("key").equals(defaults.has("key") ? defaults.get("key") : new JsonPrimitive(0))) json.add("key", module.get("key"));
         for (Map.Entry<String, JsonElement> setting : object(module.get("settings")).entrySet()) {
-            JsonElement usual = defaults.get(setting.getKey());
+            JsonElement usual = object(defaults.get("settings")).get(setting.getKey());
             // Unknown ones are left over from older versions.
             if (usual != null && !usual.equals(setting.getValue())) settings.add(setting.getKey(), setting.getValue());
         }
@@ -307,7 +307,7 @@ public final class ConfigManager {
 
     private static void apply(Module module, JsonObject json) {
         module.setEnabled(false);
-        module.setKey(0);
+        module.setKey(module.defaultKey());
         try {
             if (json.has("enabled")) module.setEnabled(json.get("enabled").getAsBoolean());
             if (json.has("key")) module.setKey(json.get("key").getAsInt());

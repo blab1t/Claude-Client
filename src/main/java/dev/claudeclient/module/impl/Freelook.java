@@ -2,7 +2,6 @@ package dev.claudeclient.module.impl;
 
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
-import dev.claudeclient.setting.KeySetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.util.Keys;
 import dev.claudeclient.util.Look;
@@ -24,13 +23,13 @@ import org.lwjgl.input.Keyboard;
 public final class Freelook extends Module {
     private static final String HOLD = "Hold", TOGGLE = "Toggle";
 
-    private final KeySetting key = add(new KeySetting("Look around key", Keyboard.KEY_LMENU),
-            "Click, then press a key, mouse button or pedal. The mouse turns only the camera while this is on, and you keep facing the same way.");
-    private final ModeSetting use = add(new ModeSetting("Key use", HOLD, HOLD, TOGGLE),
+    private final ModeSetting mode = add(new ModeSetting("Mode", HOLD, HOLD, TOGGLE),
             "Hold looks around while the key is down. Toggle starts with one press and stops with the next.");
 
     private final CameraMouse cameraMouse = new CameraMouse();
-    private boolean looking, wasDown;
+    private boolean looking;
+    /** Whether the key started this, so that letting go of it has to end it. */
+    private boolean held;
     private float yaw, pitch;
     private int oldView;
 
@@ -40,7 +39,19 @@ public final class Freelook extends Module {
     private boolean worldDrawn, inPlayer;
 
     public Freelook() {
-        super("Freelook", Category.RENDER, "Look around yourself without turning. Hold the look around key, which is left Alt at first.");
+        super("Freelook", Category.RENDER, "Look around yourself without turning. On while you hold its key, which is left Alt at first.");
+    }
+
+    @Override
+    public int defaultKey() {
+        return Keyboard.KEY_LMENU;
+    }
+
+    @Override
+    public void keyPressed() {
+        held = mode.is(HOLD);
+        if (held) setEnabled(true);
+        else toggle();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -48,10 +59,11 @@ public final class Freelook extends Module {
         turnBack();
         worldDrawn = inPlayer = false;
         if (event.phase != TickEvent.Phase.START) return;
-        boolean down = mc.currentScreen == null && Keys.isDown(key.get());
-        boolean wanted = use.is(HOLD) ? down : looking ^ (down && !wasDown);
-        wasDown = down;
-        if (mc.thePlayer == null || mc.getRenderViewEntity() != mc.thePlayer) wanted = false;
+        if (held && (mc.currentScreen != null || !Keys.isDown(getKey()))) {
+            held = false;
+            setEnabled(false);
+        }
+        boolean wanted = isEnabled() && mc.thePlayer != null && mc.getRenderViewEntity() == mc.thePlayer;
         if (wanted && !looking) start();
         if (!wanted) stop();
         if (!looking) return;
@@ -124,7 +136,6 @@ public final class Freelook extends Module {
     protected void onDisable() {
         turnBack();
         stop();
-        wasDown = false;
     }
 
     /** Takes the movement of the real mouse, which may be another mod's, and leaves none for the player. */

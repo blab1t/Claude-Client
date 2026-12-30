@@ -8,11 +8,7 @@ public final class KeySetting extends Setting<Integer> {
     private boolean pressed;
 
     public KeySetting(String name) {
-        this(name, 0);
-    }
-
-    public KeySetting(String name, int defaultKey) {
-        super(name, defaultKey);
+        super(name, 0);
     }
 
     /** Called when the key goes down in the game while the module is active. */

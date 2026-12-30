@@ -246,4 +246,26 @@ public class ConfigManagerTest {
         assertEquals("odd", configs.getCurrent());
         assertTrue(file("broken.json.broken").exists());
     }
+
+    @Test
+    public void aDefaultKeyIsUsedUntilTheUserClearsIt() {
+        Module look = new Module("Look", Category.MISC, "") {
+            @Override
+            public int defaultKey() {
+                return 56;
+            }
+        };
+        configs = new ConfigManager(folder.getRoot(), Arrays.asList(module, look));
+        // This file is from before the module existed.
+        configs.loadLast();
+        assertEquals(56, look.getKey());
+        look.setKey(0);
+        assertTrue(configs.save());
+        assertEquals("copy", configs.importFrom("{\"name\":\"copy\",\"modules\":{}}"));
+        String shared = configs.importFrom(configs.export("default"));
+        assertTrue(configs.switchTo("copy"));
+        assertEquals(56, look.getKey());
+        assertTrue(configs.switchTo(shared));
+        assertEquals(0, look.getKey());
+    }
 }
