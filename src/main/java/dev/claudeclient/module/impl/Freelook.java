@@ -2,6 +2,7 @@ package dev.claudeclient.module.impl;
 
 import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
+import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.util.Keys;
 import dev.claudeclient.util.Look;
@@ -25,6 +26,11 @@ public final class Freelook extends Module {
 
     private final ModeSetting mode = add(new ModeSetting("Mode", HOLD, HOLD, TOGGLE),
             "Hold looks around while the key is down. Toggle starts with one press and stops with the next.");
+
+    private final BooleanSetting invertSideways = add(new BooleanSetting("Invert left/right", false),
+            "Moving the mouse to the right turns the camera to the left, and the other way round.");
+    private final BooleanSetting invertUpDown = add(new BooleanSetting("Invert up/down", false),
+            "Moving the mouse up turns the camera down, and the other way round. Comes on top of Minecraft's own Invert Mouse.");
 
     private final CameraMouse cameraMouse = new CameraMouse();
     private boolean looking;
@@ -155,9 +161,10 @@ public final class Freelook extends Module {
         @Override
         public void mouseXYChange() {
             real.mouseXYChange();
-            yaw += real.deltaX * Look.step();
+            double right = real.deltaX * Look.step();
+            yaw += invertSideways.get() ? -right : right;
             double up = real.deltaY * Look.step();
-            pitch = MathHelper.clamp_float((float) (pitch + (mc.gameSettings.invertMouse ? up : -up)), -90, 90);
+            pitch = MathHelper.clamp_float((float) (pitch + (mc.gameSettings.invertMouse != invertUpDown.get() ? up : -up)), -90, 90);
         }
 
         @Override

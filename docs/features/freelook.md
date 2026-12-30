@@ -9,6 +9,7 @@
   everything through `Module.keyPressed()`, and nothing has to be turned on before.
 
 ## Requirements
+- 2026-12-30: Settings to invert the directions: "Invert left/right" and "Invert up/down", off at first.
 - 2026-12-30: Add freelook. Public.
 
 ## How it works
