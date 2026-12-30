@@ -6,6 +6,8 @@ import dev.claudeclient.setting.KeySetting;
 import dev.claudeclient.setting.ModeSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.setting.Setting;
+import dev.claudeclient.util.Controllers;
+import dev.claudeclient.util.Keys;
 import org.lwjgl.input.Keyboard;
 
 import java.util.List;
@@ -199,7 +201,7 @@ final class SettingWidgets {
         @Override
         void draw(Render2D ui, float mouseX, float mouseY) {
             drawLabel(ui, 28);
-            String text = listening ? "Press key, Esc clears" : key.getAsInt() == 0 ? "None" : Keyboard.getKeyName(key.getAsInt());
+            String text = listening ? "Press key, Esc clears" : Keys.name(key.getAsInt());
             float w = ui.width(ui.small, text) + 16;
             ui.rect(x + width - w, middle() - 9, w, 18, 6, Theme.CONTROL);
             ui.text(ui.small, text, x + width - w + 8, middle(), listening ? Theme.ACCENT : Theme.TEXT);
@@ -208,6 +210,7 @@ final class SettingWidgets {
         @Override
         Widget click(float mouseX, float mouseY, int button) {
             listening = true;
+            Controllers.listen(true);
             return this;
         }
 
@@ -223,8 +226,15 @@ final class SettingWidgets {
         }
 
         @Override
+        boolean press(int code) {
+            change.accept(code);
+            return true;
+        }
+
+        @Override
         void blur() {
             listening = false;
+            Controllers.listen(false);
         }
     }
 }

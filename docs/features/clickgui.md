@@ -42,6 +42,12 @@
   config file works too. An import never replaces a config and is not loaded on its own. The text leaves out default
   values to fit into a chat message, so a default that changes in a later version changes for the importer too.
 
+- 2026-12-30: Mouse buttons and the pedals of a steering wheel must work as hotkeys too.
+  Done for every hotkey in the menu: mouse buttons, and buttons, pedals, sticks and hats of wheels, joysticks and gamepads.
+  The left mouse button stops picking a key instead. Pedals rest at one end of their axis (1 on a Logitech G29), so they
+  count from a quarter of their way. `KeySetting.takePress()` and `Keys.isDown()` cover all kinds, never ask `Keyboard`.
+  The key that opens the menu is one of Minecraft's own controls and only takes keys and mouse buttons.
+
 ## Requirements
 - Built first, before the cheats.
 - Very modular client; several configs, each with different cheats enabled.

@@ -19,7 +19,7 @@ final class ModuleRow extends Widget {
         this.module = module;
         List<Widget> rows = new ArrayList<>();
         for (Setting<?> setting : module.getSettings()) rows.add(SettingWidgets.row(setting));
-        rows.add(new Explained(new SettingWidgets.Bind("Key", module::getKey, module::setKey), "Click, then press the key that turns this on and off in the game."));
+        rows.add(new Explained(new SettingWidgets.Bind("Key", module::getKey, module::setKey), "Click, then press the key, mouse button or pedal that turns this on and off in the game."));
         settings = new Rows(rows);
     }
 

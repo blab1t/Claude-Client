@@ -84,7 +84,7 @@ public abstract class Module {
         return active;
     }
 
-    /** LWJGL key code, 0 when unbound. */
+    /** A code of {@link dev.claudeclient.util.Keys}, 0 when unbound. */
     public final int getKey() {
         return key;
     }

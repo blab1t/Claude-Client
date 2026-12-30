@@ -11,7 +11,9 @@ import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.setting.Setting;
 import dev.claudeclient.update.Updater;
+import dev.claudeclient.util.Controllers;
 import dev.claudeclient.util.Input;
+import dev.claudeclient.util.Keys;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
@@ -172,6 +174,8 @@ public final class ClickGui extends GuiScreen {
 
     @Override
     public void updateScreen() {
+        int pressed = Controllers.heard();
+        if (pressed != 0 && focused != null && focused.press(pressed)) focus(null);
         passKeys(walk.get() && focused == null);
         if (!walk.get() || mc.thePlayer == null || mc.thePlayer.movementInput == walking) return;
         usual = mc.thePlayer.movementInput;
@@ -220,6 +224,11 @@ public final class ClickGui extends GuiScreen {
     }
 
     void click(float mouseX, float mouseY, int button) {
+        // The left button still has to be able to go somewhere else.
+        if (button != 0 && focused != null && focused.press(Keys.ofMouse(button))) {
+            focus(null);
+            return;
+        }
         focus(null);
         Panel panel = panelAt(mouseX, mouseY);
         if (panel == null) return;

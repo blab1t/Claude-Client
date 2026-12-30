@@ -221,6 +221,13 @@ public final class ConfigManager {
         state.add("keys", keys);
     }
 
+    /** All keys that load a config. */
+    public List<Integer> getKeys() {
+        List<Integer> keys = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> entry : object(state.get("keys")).entrySet()) keys.add(getKey(entry.getKey()));
+        return keys;
+    }
+
     /** The config that a key loads, or null. */
     public String withKey(int key) {
         for (Map.Entry<String, JsonElement> entry : object(state.get("keys")).entrySet()) {

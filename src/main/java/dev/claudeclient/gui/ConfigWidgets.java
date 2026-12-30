@@ -187,7 +187,7 @@ final class ConfigWidgets {
         Entry(String name) {
             this.name = name;
             bind = new Explained(new SettingWidgets.Bind("Key", () -> configs.getKey(name), key -> configs.setKey(name, key)),
-                    "Click, then press the key that loads this config in the game.");
+                    "Click, then press the key, mouse button or pedal that loads this config in the game.");
         }
 
         private boolean selected() {

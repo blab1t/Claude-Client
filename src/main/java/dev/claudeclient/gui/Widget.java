@@ -26,6 +26,11 @@ abstract class Widget {
         return false;
     }
 
+    /** Handles a mouse button or a part of a controller while focused. Returns false when it has no use for them. */
+    boolean press(int code) {
+        return false;
+    }
+
     /** True while this widget wants the keyboard. */
     boolean wantsKeys() {
         return false;

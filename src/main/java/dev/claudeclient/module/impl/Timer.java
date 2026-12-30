@@ -5,6 +5,7 @@ import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.BooleanSetting;
 import dev.claudeclient.setting.NumberSetting;
+import dev.claudeclient.util.Keys;
 import dev.claudeclient.util.TimerAccess;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -62,7 +63,7 @@ public final class Timer extends Module {
     }
 
     private boolean toggleKeyDown() {
-        return getKey() > 0 && Keyboard.isKeyDown(getKey());
+        return Keys.isDown(getKey());
     }
 
     @Override

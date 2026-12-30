@@ -4,6 +4,7 @@ import dev.claudeclient.module.Category;
 import dev.claudeclient.module.Module;
 import dev.claudeclient.setting.KeySetting;
 import dev.claudeclient.setting.ModeSetting;
+import dev.claudeclient.util.Keys;
 import dev.claudeclient.util.Look;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.MathHelper;
@@ -24,7 +25,7 @@ public final class Freelook extends Module {
     private static final String HOLD = "Hold", TOGGLE = "Toggle";
 
     private final KeySetting key = add(new KeySetting("Look around key", Keyboard.KEY_LMENU),
-            "Click, then press a key. The mouse turns only the camera while this is on, and you keep facing the same way.");
+            "Click, then press a key, mouse button or pedal. The mouse turns only the camera while this is on, and you keep facing the same way.");
     private final ModeSetting use = add(new ModeSetting("Key use", HOLD, HOLD, TOGGLE),
             "Hold looks around while the key is down. Toggle starts with one press and stops with the next.");
 
@@ -47,7 +48,7 @@ public final class Freelook extends Module {
         turnBack();
         worldDrawn = inPlayer = false;
         if (event.phase != TickEvent.Phase.START) return;
-        boolean down = mc.currentScreen == null && key.get() > 0 && Keyboard.isKeyDown(key.get());
+        boolean down = mc.currentScreen == null && Keys.isDown(key.get());
         boolean wanted = use.is(HOLD) ? down : looking ^ (down && !wasDown);
         wasDown = down;
         if (mc.thePlayer == null || mc.getRenderViewEntity() != mc.thePlayer) wanted = false;

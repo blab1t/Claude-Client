@@ -2,11 +2,11 @@ package dev.claudeclient.setting;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import net.minecraftforge.fml.common.gameevent.InputEvent;
-import org.lwjgl.input.Keyboard;
 
-/** A key of its own for one part of a module, as an LWJGL key code. 0 is none. */
+/** A key of its own for one part of a module, as a code of {@link dev.claudeclient.util.Keys}. 0 is none. */
 public final class KeySetting extends Setting<Integer> {
+    private boolean pressed;
+
     public KeySetting(String name) {
         this(name, 0);
     }
@@ -15,9 +15,16 @@ public final class KeySetting extends Setting<Integer> {
         super(name, defaultKey);
     }
 
-    /** Whether this event is the moment the key goes down. */
-    public boolean isPressedIn(InputEvent.KeyInputEvent event) {
-        return get() != 0 && Keyboard.getEventKey() == get() && Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent();
+    /** Called when the key goes down in the game while the module is active. */
+    public void press() {
+        pressed = true;
+    }
+
+    /** Whether the key went down since the last call. */
+    public boolean takePress() {
+        boolean was = pressed;
+        pressed = false;
+        return was;
     }
 
     @Override
