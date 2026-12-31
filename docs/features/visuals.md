@@ -17,6 +17,10 @@
   Done: `LandingColors`, used by Trajectories and ProjectileWarning.
 - 2026-12-23: Never show the own hitbox when a projectile is about to hit. Done.
 - 2026-12-23: No "Pearl landed" mark. A pearl is only marked while it flies. Done.
+- 2026-12-30: ItemESP must also show the number when the items are no stack but lie in the same spot.
+  Done: "Count together (blocks)", 0.5 at first.
+- 2026-12-30: BedESP should have a setting that highlights obsidian around the bed.
+  Done: "Highlight obsidian" with its own color. Only counts blocks connected to the bed, up to four layers.
 
 ## Requirements
 - Player ESP that also shows invisible players.

@@ -7,7 +7,9 @@ import dev.claudeclient.setting.ColorSetting;
 import dev.claudeclient.setting.NumberSetting;
 import dev.claudeclient.util.BedScanner;
 import dev.claudeclient.util.Draw3D;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockBed;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
@@ -38,10 +40,16 @@ public final class BedEsp extends Module {
             "Color of the open sides and of the defense text.");
     private final BooleanSetting defense = add(new BooleanSetting("List defense blocks", true),
             "Names the blocks around the bed, the innermost layer first.");
+    private final BooleanSetting obsidian = add(new BooleanSetting("Highlight obsidian", true),
+            "Marks every block of obsidian that protects the bed, also behind other blocks.");
+    private final ColorSetting obsidianColor = add(new ColorSetting("Obsidian color", 0xA66BFF),
+            "Color of the obsidian.");
 
     private final BedScanner scanner = new BedScanner();
     /** Defense text per bed, refreshed twice a second. */
     private final Map<BlockPos, String> defenses = new HashMap<>();
+    /** Obsidian around any of the beds, refreshed together with the texts. */
+    private final Set<BlockPos> obsidianBlocks = new HashSet<>();
     private int ticks;
 
     public BedEsp() {
@@ -52,6 +60,7 @@ public final class BedEsp extends Module {
     protected void onDisable() {
         scanner.clear();
         defenses.clear();
+        obsidianBlocks.clear();
     }
 
     @SubscribeEvent
@@ -60,11 +69,12 @@ public final class BedEsp extends Module {
         scanner.update(range.get().intValue());
         if (ticks++ % 10 != 0) return;
         defenses.clear();
-        if (!defense.get()) return;
+        obsidianBlocks.clear();
+        if (!defense.get() && !obsidian.get()) return;
         for (BlockPos head : scanner.beds()) defenses.put(head, describeDefense(head));
     }
 
-    /** Follows the solid blocks outwards from the bed and names them, innermost layer first. */
+    /** Follows the solid blocks outwards from the bed and names them, innermost layer first. Remembers the obsidian. */
     private String describeDefense(BlockPos head) {
         BlockPos foot = BedScanner.footOf(head);
         Set<BlockPos> seen = new HashSet<>(Arrays.asList(head, foot));
@@ -77,7 +87,9 @@ public final class BedEsp extends Module {
                     BlockPos neighbor = pos.offset(side);
                     // Anything below the bed is the island itself.
                     if (neighbor.getY() < head.getY() || !seen.add(neighbor) || isOpen(neighbor)) continue;
-                    names.add(mc.theWorld.getBlockState(neighbor).getBlock().getLocalizedName());
+                    Block block = mc.theWorld.getBlockState(neighbor).getBlock();
+                    names.add(block.getLocalizedName());
+                    if (block == Blocks.obsidian) obsidianBlocks.add(neighbor);
                     next.add(neighbor);
                 }
             }
@@ -89,11 +101,18 @@ public final class BedEsp extends Module {
     @SubscribeEvent
     public void onRender(RenderWorldLastEvent event) {
         Draw3D.begin();
+        if (obsidian.get()) {
+            for (BlockPos pos : obsidianBlocks) {
+                AxisAlignedBB block = new AxisAlignedBB(pos, pos.add(1, 1, 1));
+                Draw3D.fill(block, obsidianColor.argb(0x38));
+                Draw3D.outline(block, obsidianColor.argb(0xFF));
+            }
+        }
         for (BlockPos head : scanner.beds()) {
             BlockPos foot = BedScanner.footOf(head);
             draw(head, foot, mc.theWorld.getBlockState(head).getValue(BlockBed.FACING).getOpposite());
             String text = defenses.get(head);
-            if (text != null) {
+            if (defense.get() && text != null) {
                 Draw3D.label(text, (head.getX() + foot.getX() + 1) / 2.0, head.getY() + 1.4, (head.getZ() + foot.getZ() + 1) / 2.0, openColor.argb(0xFF));
             }
         }

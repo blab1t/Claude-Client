@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Config wizard - Claude Client</title>
+<style>
+/* The colors of the client's own menu, over a game scene. */
+:root{color-scheme:dark;--back:#0f1115;--card:#191b1f;--control:#2c2e33;--text:#f1f3f5;--muted:#a3a6aa;--accent:#ff7a45;--on:#14100e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#c2573a;color:var(--text);font:16px/1.5 "Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,min(50vw,600px)) minmax(0,1fr)}
+main{background:var(--back);height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{padding:28px 32px 0}
+h1{font-size:18px;margin:0 0 14px}
+h2{font-size:34px;line-height:1.1;margin:0 0 14px;text-wrap:balance}
+h2:focus{outline:0}
+p{margin:0 0 20px;color:var(--muted);max-width:62ch}
+#steps{display:flex;gap:6px;margin:0;padding:0;list-style:none}
+#steps button{width:100%;min-height:44px;padding:0 0 6px;text-align:left;background:none;border:0;border-bottom:4px solid var(--control);border-radius:0;color:var(--muted);font-size:14px}
+#steps li{flex:1}
+#steps button[aria-current]{border-color:var(--accent);color:var(--text)}
+#steps button:disabled{cursor:default;opacity:.6}
+#page{flex:1;overflow-y:auto;padding:28px 32px}
+footer{display:flex;justify-content:space-between;gap:12px;padding:16px 32px;background:var(--card)}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--control);cursor:pointer}
+button.main{background:var(--accent);color:var(--on);font-weight:600}
+:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.choices{border:0;margin:0 0 28px;padding:0;display:grid;gap:8px}
+legend{padding:0 0 8px;font-weight:600}
+.choice{display:block;position:relative;background:var(--card);border-radius:6px;padding:14px 18px 14px 50px;cursor:pointer}
+.choice:hover{background:#1f2126}
+.choice b,.choice span{display:block}
+.choice span,.module small{color:var(--muted)}
+.choice input{position:absolute;left:18px;top:18px;width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.choice:has(:checked){background:#33231d}
+.module{background:var(--card);border-radius:6px;margin-bottom:6px}
+.top{display:flex;align-items:center;gap:14px;padding:10px 10px 10px 16px}
+.top label{flex:1;display:flex;gap:14px;align-items:center;cursor:pointer;min-height:44px}
+.top small{display:block;font-size:14px;line-height:1.35}
+input[type=checkbox]{flex:none;appearance:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--control);position:relative;cursor:pointer}
+input[type=checkbox]::before{content:"";position:absolute;inset:3px auto 3px 3px;width:16px;border-radius:50%;background:var(--muted)}
+input[type=checkbox]:checked{background:var(--accent)}
+input[type=checkbox]:checked::before{left:21px;background:var(--on)}
+.settings{padding:4px 16px 16px;display:grid;gap:16px}
+.setting{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center}
+.setting small{grid-column:1/-1;color:var(--muted);font-size:14px;line-height:1.4}
+.setting input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--accent)}
+.changed output{color:var(--accent)}
+select,input[type=text]{min-height:44px;padding:8px 12px;border:0;border-radius:6px;background:var(--control);max-width:100%}
+input[type=color]{width:56px;height:36px;padding:2px;border:0;background:var(--control)}
+h3{font-size:16px;margin:24px 0 8px}
+#name{width:100%;margin:6px 0 4px}
+#error{color:#ff8f8f;min-height:24px;margin:0 0 12px;font-size:14px}
+#code{width:100%;height:112px;resize:vertical;padding:12px;border:0;border-radius:6px;background:var(--card);color:var(--muted);font:13px/1.45 Consolas,monospace;word-break:break-all}
+.unseen{font-size:14px;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 28px}
+ol{margin:0 0 20px;padding-left:22px}
+li::marker{color:var(--accent)}
+#scene{width:100%;height:100vh;height:100dvh;display:block}
+[hidden]{display:none!important}
+@media(max-width:900px){
+body{display:flex;flex-direction:column}
+#scene{order:-1;flex:none;height:210px}
+main{flex:1;height:auto;min-height:0}
+header{padding:14px 16px 0}#page{padding:20px 16px}footer{padding:10px 16px}
+h1{margin:0 0 4px;font-size:16px}h2{font-size:26px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Claude Client config wizard</h1><ol id="steps"></ol></header>
+<div id="page"></div>
+<footer><button id="back">Back</button><button id="next" class="main"></button></footer>
+</main>
+<canvas id="scene" role="img" aria-label="How the game looks with this config"></canvas>
+<script src="modules.js"></script>
+<script src="presets.js"></script>
+<script src="scene/scene.js"></script>
+<script src="preview.js"></script>
+<script src="wizard.js"></script>
+</body>
+</html>
