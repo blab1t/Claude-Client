@@ -21,6 +21,9 @@
   Done: "Count together (blocks)", 0.5 at first.
 - 2026-12-30: BedESP should have a setting that highlights obsidian around the bed.
   Done: "Highlight obsidian" with its own color. Only counts blocks connected to the bed, up to four layers.
+- 2026-12-31: A white box sometimes flashed up on the screen.
+  Fixed: new items outside the view got their box in the wrong place until their first tick, and ItemESP
+  joined that with the other iron into one huge box. `Draw3D.box` now waits for the first tick.
 
 ## Requirements
 - Player ESP that also shows invisible players.

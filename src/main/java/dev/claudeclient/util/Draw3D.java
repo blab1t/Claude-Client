@@ -57,6 +57,8 @@ public final class Draw3D {
 
     /** Bounding box at the position the entity is drawn at this frame. */
     public static AxisAlignedBB box(Entity entity, float partialTicks) {
+        // Until its first tick an entity has no last position yet, only zeros, and the box would be far away from it.
+        if (entity.ticksExisted == 0) return entity.getEntityBoundingBox();
         double x = (entity.posX - entity.lastTickPosX) * (partialTicks - 1);
         double y = (entity.posY - entity.lastTickPosY) * (partialTicks - 1);
         double z = (entity.posZ - entity.lastTickPosZ) * (partialTicks - 1);
